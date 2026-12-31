@@ -92,6 +92,43 @@ final class AppState: ObservableObject {
     // MARK: Published state
     @Published var settings: AppSettings
     @Published var screen: Screen = .live
+    @Published var selectedJobID: UUID?
+    @Published var unreadProjects = Set<String>() {
+        didSet {
+            uiState.unreadProjects = unreadProjects
+            UIStateStore.save(uiState)
+        }
+    }
+    struct Destination: Equatable {
+        let screen: Screen
+        let project: String?
+        let job: UUID?
+    }
+    @Published private(set) var backHistory: [Destination] = []
+    @Published private(set) var forwardHistory: [Destination] = []
+    private var currentDestination: Destination {
+        Destination(screen: screen, project: screen == .studio ? selectedProjectID : nil,
+                    job: screen == .media ? selectedJobID : nil)
+    }
+    private var navigating = false
+
+    func navigate(back: Bool) {
+        guard flushSave() else { return }
+        let current = currentDestination
+        guard let next = back ? backHistory.popLast() : forwardHistory.popLast() else { return }
+        if back { forwardHistory.append(current) } else { backHistory.append(current) }
+        navigating = true
+        defer { navigating = false }
+        if let id = next.project, projects.contains(where: { $0.id == id }) { openProject(id) }
+        else if let id = next.job, jobs.contains(where: { $0.id == id }) { showJob(id) }
+        else { go(next.screen == .studio ? .library : next.screen) }
+    }
+
+    func showJob(_ id: UUID) {
+        guard let job = jobs.first(where: { $0.id == id }) else { return }
+        if job.status == .done, job.projectID != nil { openJobTranscript(id); return }
+        go(.media, job: id)
+    }
     @Published var sidebarCollapsed: Bool = false
     @Published var toast: ToastMessage?
     @Published var errorMessage: String?
@@ -270,6 +307,7 @@ final class AppState: ObservableObject {
         speakerCount = min(10, max(0, loaded.speakerCount ?? 0))
         L10n.shared.setLanguage(loaded.uiLanguage)
         uiState = UIStateStore.load()
+        unreadProjects = uiState.unreadProjects ?? []
         sidebarCollapsed = uiState.sidebarCollapsed
         sidebarWidth = CGFloat(min(320, max(180, uiState.sidebarWidth ?? 212)))
         inputDevices = AudioInputDevices.list()
@@ -282,6 +320,7 @@ final class AppState: ObservableObject {
         let startPref = loaded.startScreen ?? Self.legacyStartScreen
         lastScreenForUI = startPref.flatMap(Screen.init(rawValue:)) ?? Screen(rawValue: uiState.lastScreen) ?? .live
         if lastScreenForUI == .studio { lastScreenForUI = .library }
+        if lastScreenForUI == .media { lastScreenForUI = .live }
         if lastScreenForUI == .settings { lastScreenForUI = .live }
         screen = lastScreenForUI
         selectedProjectID = uiState.selectedProjectId
@@ -379,7 +418,7 @@ final class AppState: ObservableObject {
         }
     }
 
-    func go(_ target: Screen) {
+    func go(_ target: Screen, job: UUID? = nil, previous: Destination? = nil) {
         guard workspaceReady else { return }
         if screen == .studio && target != .studio {
             guard flushSave() else { return }
@@ -391,8 +430,14 @@ final class AppState: ObservableObject {
                 playback.prepareTake(project, source: journal.source(through: take.count), graph: liveWaveform)
             } else { playback.prepare(project) }
         }
+        let before = previous ?? currentDestination
         if target == .models { settingsSection = .languages }
+        if target == .media { selectedJobID = job ?? jobs.last?.id }
         screen = target == .models ? .settings : target
+        if !navigating && before != currentDestination {
+            backHistory.append(before)
+            forwardHistory.removeAll()
+        }
         lastScreenForUI = target
         uiState.lastScreen = target.rawValue
         uiState.sidebarCollapsed = sidebarCollapsed
@@ -475,6 +520,8 @@ final class AppState: ObservableObject {
 
     func openProject(_ id: String) {
         guard flushSave(), projects.contains(where: { $0.id == id }) else { return }
+        let previous = currentDestination
+        unreadProjects.remove(id)
         selectedProjectID = id
         let last = UserDefaults.standard.string(forKey: "turn." + id)
         selectedSegmentID = selectedProject?.segments.first { $0.id == last }?.id
@@ -483,7 +530,7 @@ final class AppState: ObservableObject {
         studioTab = .transcript
         findOpen = false
         uiState.selectedProjectId = id
-        go(.studio)
+        go(.studio, previous: previous)
     }
 
     /// Applies an edit to the selected project. Passing `undoKey` registers a coalesced snapshot on the
@@ -651,6 +698,7 @@ final class AppState: ObservableObject {
                 }
             }
             if playback.projectID == id { playback.close() }
+            unreadProjects.remove(id)
             UserDefaults.standard.removeObject(forKey: "playhead." + id)
             UserDefaults.standard.removeObject(forKey: "turn." + id)
             if selectedProjectID == id { selectedProjectID = nil }
@@ -1310,6 +1358,7 @@ final class AppState: ObservableObject {
                 updateJob(id) { $0.status = .cancelled; $0.detail = self.t("media.cancelled") }
                 return
             }
+            if screen != .studio || selectedProjectID != project.id { unreadProjects.insert(project.id) }
             updateJob(id) { j in
                 j.status = .done; j.progress = 1; j.projectID = project.id; j.words = result.words.filter { !$0.isBreakToken }.count; j.eta = 0
                 let elapsed = Date().timeIntervalSince(t0)
@@ -1379,6 +1428,7 @@ final class AppState: ObservableObject {
         guard let job = jobs.first(where: { $0.id == id }) else { return }
         if job.status.isActive { cancelJob(id) }
         jobs.removeAll { $0.id == id }
+        if selectedJobID == id { selectedJobID = jobs.last?.id }
     }
 
     func openJobTranscript(_ id: UUID) {

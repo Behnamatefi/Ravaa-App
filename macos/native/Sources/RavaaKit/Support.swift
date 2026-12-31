@@ -282,6 +282,7 @@ public struct PersistedUIState: Codable, Sendable {
     public var lastScreen: String = "live"
     public var selectedProjectId: String?
     public var sidebarWidth: Double? = nil
+    public var unreadProjects: Set<String>?
     public init() {}
 }
 

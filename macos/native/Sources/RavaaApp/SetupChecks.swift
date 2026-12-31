@@ -24,6 +24,44 @@ extension SnapshotRunner {
             try await wait("Verified local state") { !app.modelsProvisioning }
             let file = URL(fileURLWithPath: fixture)
             switch mode {
+            case "setup-design":
+                try check(app.workspaceReady && app.projects.isEmpty, "Isolated workspace")
+                let qa = PhaseFourChecks(app, out, fixtures: file.deletingLastPathComponent(), media: file)
+                await qa.size(1100, 720, sidebar: 224)
+                app.go(.live)
+                for theme in [ThemeMode.dark, .light] {
+                    app.applySettings { $0.theme = theme }
+                    let name = theme == .dark ? "dark" : "light"
+                    try await qa.snap("ready-" + name, after: 500)
+                    var job = MediaJob(name: "Interview.m4a", url: file, kind: .audio, container: "M4A")
+                    job.status = .transcribing
+                    job.progress = 0.35
+                    app.jobs = [job]
+                    app.showJob(job.id)
+                    try await qa.snap("processing-" + name, after: 450)
+                    app.navigate(back: true)
+                    try check(app.screen == .live, "Back to capture")
+                    app.navigate(back: false)
+                    try check(app.screen == .media && app.selectedJobID == job.id, "Forward to selected job")
+                    app.jobs = []
+                    app.go(.live)
+                }
+                try await qa.speakerEditing()
+                passed += qa.checks
+                guard let projectID = app.selectedProjectID else { throw EngineError("Missing test project") }
+                app.unreadProjects.insert(projectID)
+                app.go(.library)
+                app.openProject(projectID)
+                try check(!app.unreadProjects.contains(projectID) && UIStateStore.load().unreadProjects?.contains(projectID) == false, "Opening clears unread")
+                try await qa.snap("studio-light", after: 450)
+                app.applySettings { $0.theme = .dark }
+                try await qa.snap("studio-dark", after: 450)
+                app.go(.settings)
+                try await qa.snap("settings-dark", after: 450)
+                app.applySettings { $0.theme = .light }
+                try await qa.snap("settings-light", after: 450)
+                app.go(.library)
+                try await qa.snap("library-light", after: 450)
             case "setup-speakers":
                 try check(app.workspaceReady && app.projects.isEmpty, "Isolated workspace")
                 let qa = PhaseFourChecks(app, out, fixtures: file.deletingLastPathComponent(), media: file)

@@ -26,7 +26,7 @@ struct RootView: View {
                 if !app.focusMode && app.sidebarCollapsed != (value == .detailOnly) { app.toggleSidebar() }
             }
         )) {
-            SidebarView().navigationSplitViewColumnWidth(min: 192, ideal: app.sidebarWidth, max: 320)
+            SidebarView().background(theme.sidebar).navigationSplitViewColumnWidth(min: 192, ideal: app.sidebarWidth, max: 320)
         } detail: {
             HStack(alignment: .top, spacing: 0) {
                 if app.sidebarCollapsed && !app.focusMode {
@@ -40,6 +40,7 @@ struct RootView: View {
         .toolbar(removing: .sidebarToggle)
         .environment(\.locale, Locale(identifier: "en"))
         .background(theme.content)
+        .tint(theme.accent)
         .environment(\.theme, theme)
         .environment(\.colorScheme, effectiveScheme)
         .environmentObject(app)
@@ -128,56 +129,73 @@ struct SidebarView: View {
     private var _theme = SwiftUI.Environment(\.theme)
     private var theme: Theme { _theme.wrappedValue }
 
-    private let groups: [(key: String, screens: [Screen])] = [
-        ("nav.create", [.live, .media]),
-        ("nav.organize", [.library])
-    ]
-
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !app.sidebarCollapsed {
-                HStack(spacing: 10) {
-                    Button("Hide Sidebar", systemImage: "sidebar.left") { app.toggleSidebar() }
-                        .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle()).help("Hide Sidebar")
-                    Text(app.isRTL ? "روا" : "Ravaa")
-                        .font(app.font(15, .semibold)).foregroundStyle(theme.text).lineLimit(1)
-                        .accessibilityAddTraits(.isHeader)
-                }.padding(.horizontal, 12).frame(minHeight: 52)
-            }
+            HStack(spacing: 16) {
+                Button("Hide Sidebar", systemImage: "sidebar.left") { app.toggleSidebar() }
+                Spacer()
+                Button("Back", systemImage: "arrow.left") { app.navigate(back: true) }
+                    .disabled(app.backHistory.isEmpty)
+                Button("Forward", systemImage: "arrow.right") { app.navigate(back: false) }
+                    .disabled(app.forwardHistory.isEmpty)
+            }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(theme.text2)
+                .font(.system(size: 16)).padding(.horizontal, 24).frame(height: 74)
+            Label { Text("Ravaa").foregroundStyle(theme.text) } icon: { Image(systemName: "waveform").foregroundStyle(theme.accent) }
+                .font(app.font(17, .bold))
+                .padding(.horizontal, 24).padding(.bottom, 22)
+            SidebarRow(screen: .live, collapsed: false, badge: 0)
+            SidebarRow(screen: .library, collapsed: false, badge: 0)
+            Hairline().padding(.vertical, 12)
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(groups.enumerated()), id: \.offset) { gi, group in
-                        if gi > 0 { Spacer().frame(height: app.sidebarCollapsed ? 14 : 21) }
-                        if !app.sidebarCollapsed {
-                            Text(app.t(group.key))
-                                .font(app.font(11.5, .semibold))
-                                .foregroundStyle(theme.text3)
-                                .padding(.horizontal, 20)
-                                .padding(.bottom, 5)
+                LazyVStack(spacing: 2) {
+                    ForEach(app.jobs.reversed().filter { $0.status != .done }) { job in
+                        historyRow(job.name, selected: app.screen == .media && app.selectedJobID == job.id) {
+                            app.showJob(job.id)
+                        } indicator: {
+                            if job.status.isActive || job.status == .queued {
+                                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: app.reduceMotion)) { tick in
+                                    Circle().trim(from: 0, to: 0.78)
+                                        .stroke(theme.accent, style: StrokeStyle(lineWidth: 1.7, lineCap: .round))
+                                        .rotationEffect(.degrees(tick.date.timeIntervalSinceReferenceDate * 360))
+                                }.frame(width: 14, height: 14).accessibilityLabel(app.t(job.status.key))
+                            } else {
+                                Image(systemName: job.status == .choosing ? "waveform" : "exclamationmark.circle")
+                                    .foregroundStyle(theme.text2)
+                            }
                         }
-                        ForEach(group.screens) { s in
-                            SidebarRow(screen: s, collapsed: app.sidebarCollapsed, badge: badge(for: s))
+                    }
+                    ForEach(app.projects.filter { project in !app.jobs.contains { $0.projectID == project.id && $0.status.isActive } }) { project in
+                        historyRow(project.name, selected: app.screen == .studio && app.selectedProjectID == project.id) {
+                            app.openProject(project.id)
+                        } indicator: {
+                            if app.unreadProjects.contains(project.id) {
+                                Circle().fill(theme.accent).frame(width: 10, height: 10).accessibilityLabel("Unread")
+                            }
                         }
                     }
                 }
-                .padding(.top, app.sidebarCollapsed ? 12 : 4)
             }
             Spacer(minLength: 0)
-            SidebarRow(screen: .settings, collapsed: false, badge: 0)
             footer
+            SidebarRow(screen: .settings, collapsed: false, badge: 0).padding(.bottom, 22)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(app.reduceMotion ? nil : .easeInOut(duration: 0.18), value: app.sidebarCollapsed)
         .accessibilityElement(children: .contain)
     }
 
-    private func badge(for s: Screen) -> Int {
-        switch s {
-        case .media: return app.activeJobCount
-        case .library: return app.projects.count
-        default: return 0
-        }
+    private func historyRow<Indicator: View>(_ name: String, selected: Bool, action: @escaping () -> Void,
+                                            @ViewBuilder indicator: () -> Indicator) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(name).font(app.font(13.5, .medium)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 6)
+                indicator()
+            }.padding(.horizontal, 14).frame(height: 34)
+                .foregroundStyle(selected ? theme.accentText : theme.text)
+                .background(selected ? theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).carbonHover().padding(.horizontal, 10).help(name)
     }
 
     private var footer: some View {
@@ -200,19 +218,9 @@ struct SidebarView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(app.t(app.liveStatus.key))
             }
-            HStack(spacing: 6) {
-                if !collapsed {
-                    CarbonIcon(name: "lock", size: 11)
-                    Text(app.t("nav.local")).font(app.font(11.5, .medium)).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-            }
-            .foregroundStyle(theme.text2)
-            .padding(.horizontal, collapsed ? 0 : 6)
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 10)
-        .padding(.bottom, 12)
     }
 }
 
@@ -286,7 +294,7 @@ struct SidebarRow: View {
     }
 
     var body: some View {
-        let selected = app.screen == screen || (screen == .library && app.screen == .studio) || (screen == .settings && app.screen == .models)
+        let selected = app.screen == screen || (screen == .settings && app.screen == .models)
         Button { app.go(screen) } label: {
             HStack(spacing: collapsed ? 0 : 9) {
                 if collapsed {
@@ -297,7 +305,7 @@ struct SidebarRow: View {
                 } else {
                     CarbonIcon(name: screen.icon, size: 14.5, weight: selected ? .semibold : .regular)
                         .foregroundStyle(selected ? theme.accentText : theme.text2)
-                    Text(app.t(screen.navKey))
+                    Text(screen == .live ? "Transcribe" : app.t(screen.navKey))
                         .font(app.font(13.5, selected ? .semibold : .regular))
                         .foregroundStyle(selected ? theme.accentText : theme.text)
                         .lineLimit(1)
@@ -324,7 +332,7 @@ struct SidebarRow: View {
         .padding(.vertical, 1)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(collapsed ? app.t(screen.navKey) : "")
-        .accessibilityLabel(app.t(screen.navKey))
+        .accessibilityLabel(screen == .live ? "Transcribe" : app.t(screen.navKey))
         .onHover { hovering = $0 }
     }
 }

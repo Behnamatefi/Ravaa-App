@@ -42,8 +42,9 @@ struct WaveformDrawing: Equatable {
     }
 
     private func blue(_ alpha: Double) -> CGColor {
-        dark ? CGColor(red: 0.39, green: 0.61, blue: 1, alpha: alpha)
-             : CGColor(red: 0.12, green: 0.38, blue: 0.88, alpha: alpha)
+        if mode == .standby { return CGColor(gray: dark ? 0.94 : 0.16, alpha: alpha) }
+        return dark ? CGColor(red: 1, green: 0.29, blue: 0.11, alpha: alpha)
+             : CGColor(red: 0.94, green: 0.26, blue: 0.06, alpha: alpha)
     }
 
     // Only the standby illustration uses stationary, symmetrical geometry.
@@ -97,7 +98,7 @@ struct WaveformDrawing: Equatable {
         func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
         let idle = mode == .standby
         let finished = mode == .completed
-        let alpha: Double = mode == .paused ? 0.43 : mode == .processing ? 0.38 : idle ? 0.70 : 1
+        let alpha: Double = mode == .paused ? 0.43 : mode == .processing ? 0.38 : 1
         let mid = snap(rect.midY)
         let available = rect.insetBy(dx: 2, dy: min(6, rect.height * 0.07))
         let count = columns(width: available.width)
@@ -110,7 +111,7 @@ struct WaveformDrawing: Equatable {
         let drift = (maxTime / step - Double(last)) * pitch
 
         ctx.setFillColor(blue((dark ? 0.23 : 0.16) * alpha))
-        ctx.fill(CGRect(x: rect.minX, y: mid - pixel, width: rect.width, height: 2 * pixel))
+        if !idle { ctx.fill(CGRect(x: rect.minX, y: mid - pixel, width: rect.width, height: 2 * pixel)) }
         #if RAVAA_COMPARISON
         if style == .native {
             ctx.setFillColor(CGColor(gray: dark ? 0.86 : 0.12, alpha: 0.24))

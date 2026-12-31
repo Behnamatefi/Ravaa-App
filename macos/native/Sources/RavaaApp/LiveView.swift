@@ -1,6 +1,7 @@
 // Carbon · a single recording action at rest, a quiet reading surface during
 // capture, and a distinct, persistence-aware set of actions when finished.
 import SwiftUI
+import UniformTypeIdentifiers
 import AppKit
 import RavaaKit
 
@@ -21,11 +22,11 @@ struct LiveView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenTopBar(title: app.t("live.title")) { toolbar }
+            if status != .ready { ScreenTopBar(title: app.t("live.title")) { toolbar } }
             GeometryReader { geo in
                 Group {
                     switch status {
-                    case .ready: ready(compact: geo.size.height < 630)
+                    case .ready: ready
                     case .starting:
                         VStack(spacing: 14) {
                             ProgressView().controlSize(.small)
@@ -77,31 +78,30 @@ struct LiveView: View {
         }
     }
 
-    private func ready(compact: Bool) -> some View {
-        VStack(spacing: 0) {
-            InkIllustration(.liveReady, width: compact ? 320 : 356)
-            Text(app.t("live.promptTitle"))
-                .font(app.font(22, .semibold)).foregroundStyle(theme.text)
-                .padding(.top, compact ? 10 : 18).accessibilityAddTraits(.isHeader)
-            Text(app.t("live.promptBody"))
-                .font(app.font(14)).foregroundStyle(theme.text2)
-                .multilineTextAlignment(.center).lineSpacing(3)
-                .frame(maxWidth: 430).padding(.top, 6)
-            SpeechControls(live: true)
-                .padding(.top, compact ? 18 : 24)
-                .padding(.bottom, compact ? 18 : 22)
-            Button { app.beginNewLiveRecording() } label: {
-                HStack(spacing: 8) {
-                    CarbonIcon(name: "mic.fill", size: 15)
-                    Text(app.t("live.start")).font(app.font(14.5, .semibold))
-                }
-                .padding(.horizontal, 12).frame(height: 25)
-            }
-            .buttonStyle(CarbonButtonStyle(variant: .primary))
-            .disabled(app.modelsInTransition)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, compact ? 8 : 32)
+    private var ready: some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 24) {
+                WaveformCanvas(signal: .empty, mode: .standby)
+                    .frame(width: 350, height: 56)
+                Text("Ready to record").font(app.font(28, .bold)).foregroundStyle(theme.text)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 18) {
+                    Button { app.beginNewLiveRecording() } label: {
+                        Label(app.t("live.start"), systemImage: "mic.fill").frame(width: 224, height: 50)
+                    }.buttonStyle(.plain).foregroundStyle(Color(hex: "#0B0B0C"))
+                        .background(theme.action, in: RoundedRectangle(cornerRadius: 10))
+                        .disabled(app.modelsInTransition)
+                    Button { app.importPanel() } label: {
+                        Label(app.t("media.add"), systemImage: "plus").frame(width: 224, height: 50)
+                    }.buttonStyle(.plain).foregroundStyle(theme.accentText)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.accent, lineWidth: 1.25))
+                }.font(app.font(16, .semibold))
+                Text("Drop audio or video files here").font(app.font(14)).foregroundStyle(theme.text3)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            SpeechControls(live: true).padding(10)
+                .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
+                .padding(.bottom, 28)
+        }.onDrop(of: [.fileURL], isTargeted: nil) { app.handleMediaDrop($0) }
     }
 
     private var wordCounts: some View {

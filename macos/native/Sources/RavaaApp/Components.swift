@@ -13,7 +13,7 @@ private struct ControlHover: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func carbonHover() -> some View { modifier(ControlHover()) }
 }
 
@@ -52,7 +52,8 @@ struct CarbonButtonStyle: ButtonStyle {
 
     private var foreground: Color {
         switch variant {
-        case .primary, .danger, .record: return .white
+        case .primary: return Color(hex: "#0B0B0C")
+        case .danger, .record: return .white
         case .secondary, .subtle: return theme.text
         case .ghost: return theme.accentText
         }
@@ -112,7 +113,7 @@ struct Pill: View {
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .foregroundStyle(filled ? .white : c)
+            .foregroundStyle(filled ? Color(hex: "#0B0B0C") : c)
             .background(
                 Capsule(style: .continuous)
                     .fill(filled ? c : c.opacity(theme.isDark ? 0.18 : 0.11))

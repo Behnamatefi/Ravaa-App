@@ -1,4 +1,4 @@
-// Carbon visual system for the native app: graphite surfaces, one blue accent, native type.
+// Carbon visual system for the native app: neutral surfaces, orange accent, native type.
 import SwiftUI
 import AppKit
 import RavaaKit
@@ -47,27 +47,27 @@ struct Theme {
         let dark = scheme == .dark
         self.scheme = scheme
         self.isDark = dark
-        let accentHex = dark ? "#699BFF" : "#2664DD"
-        self.accent = .accentColor
-        action = Color(hex: dark ? "#306BE1" : accentHex)
-        self.accentSoft = Color(hex: accentHex, alpha: dark ? 0.19 : 0.105)
-        self.accentText = Color(hex: dark ? "#93B6FF" : "#1552BF")
+        let accentHex = dark ? "#FF4A1C" : "#F0430F"
+        self.accent = Color(hex: accentHex)
+        action = accent
+        self.accentSoft = Color(hex: accentHex, alpha: dark ? 0.10 : 0.08)
+        self.accentText = Color(hex: dark ? "#FF6B3D" : "#B8330A")
         if dark {
-            window = Color(hex: "#1A1B1F"); sidebar = Color(hex: "#17191D"); content = Color(hex: "#202226")
-            panel = Color(hex: "#1C1E22"); raised = Color(hex: "#292C31"); control = Color(hex: "#32363D")
-            overlay = Color(hex: "#121316"); hover = Color.white.opacity(0.065)
-            hairline = Color.white.opacity(0.085); hairlineStrong = Color.white.opacity(0.16)
-            text = Color(hex: "#ECEEF1"); text2 = Color(hex: "#B2B8C2"); text3 = Color(hex: "#939BA8")
+            window = Color(hex: "#0B0B0C"); sidebar = Color(hex: "#121214"); content = Color(hex: "#0B0B0C")
+            panel = Color(hex: "#121214"); raised = Color(hex: "#1A1A1D"); control = Color(hex: "#2E2E33")
+            overlay = Color(hex: "#08080A"); hover = Color.white.opacity(0.04)
+            hairline = Color(hex: "#202024"); hairlineStrong = Color(hex: "#2E2E33")
+            text = Color(hex: "#EFEDEA"); text2 = Color(hex: "#A3A09B"); text3 = Color(hex: "#8A8681")
             green = Color(hex: "#4FC287"); greenSoft = Color(hex: "#4FC287", alpha: 0.14)
             amber = Color(hex: "#E2A84A"); amberSoft = Color(hex: "#E2A84A", alpha: 0.14)
             red = Color(hex: "#FF7A7E"); redSoft = Color(hex: "#FF7A7E", alpha: 0.13)
             record = Color(hex: "#FF646B")
         } else {
-            window = Color(hex: "#E8E9EB"); sidebar = Color(hex: "#EEF0F4"); content = Color(hex: "#FCFCFD")
-            panel = Color(hex: "#F5F6F8"); raised = Color(hex: "#FFFFFF"); control = Color(hex: "#ECEFF3")
+            window = Color(hex: "#F3F2F0"); sidebar = Color(hex: "#EAE8E5"); content = Color(hex: "#F3F2F0")
+            panel = Color(hex: "#FFFFFF"); raised = Color(hex: "#FFFFFF"); control = Color(hex: "#E6E4E1")
             overlay = Color(hex: "#FFFFFF"); hover = Color(hex: "#14181F", alpha: 0.05)
-            hairline = Color(hex: "#12161E", alpha: 0.10); hairlineStrong = Color(hex: "#12161E", alpha: 0.17)
-            text = Color(hex: "#1A1D22"); text2 = Color(hex: "#525B68"); text3 = Color(hex: "#677180")
+            hairline = Color(hex: "#E0DEDA"); hairlineStrong = Color(hex: "#C6C2BC")
+            text = Color(hex: "#111112"); text2 = Color(hex: "#56534E"); text3 = Color(hex: "#6B6862")
             green = Color(hex: "#23895A"); greenSoft = Color(hex: "#23895A", alpha: 0.12)
             amber = Color(hex: "#A66A0E"); amberSoft = Color(hex: "#BE7C16", alpha: 0.14)
             red = Color(hex: "#C63A3F"); redSoft = Color(hex: "#C63A3F", alpha: 0.10)

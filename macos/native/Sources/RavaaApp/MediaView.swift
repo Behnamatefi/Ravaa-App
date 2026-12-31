@@ -19,7 +19,7 @@ struct MediaView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenTopBar(title: app.t("media.title")) {
+            ScreenTopBar(title: app.jobs.first(where: { $0.id == app.selectedJobID })?.name ?? app.t("media.title")) {
                 if !app.jobs.isEmpty {
                     if finishedCount > 0 {
                         Button(app.t("media.clearDone")) { clearFinished() }
@@ -31,7 +31,12 @@ struct MediaView: View {
                     .buttonStyle(CarbonButtonStyle(variant: .primary, compact: true))
                 }
             }
-            if app.jobs.isEmpty { emptyQueue } else { queue }
+            if let job = app.jobs.first(where: { $0.id == app.selectedJobID }) ?? app.jobs.last {
+                JobCard(job: job).frame(maxWidth: .infinity, maxHeight: .infinity).id(job.id)
+                    .onChange(of: job.status) { _, status in
+                        if status == .done && app.screen == .media { app.openJobTranscript(job.id) }
+                    }
+            } else { emptyQueue }
         }
         .background(theme.content)
         .overlay {
@@ -47,27 +52,12 @@ struct MediaView: View {
             }
         }
         .animation(app.reduceMotion ? nil : .easeOut(duration: 0.13), value: dropActive)
-        .onDrop(of: [.fileURL], isTargeted: _dropActive.projectedValue) { providers in handleDrop(providers) }
+        .onDrop(of: [.fileURL], isTargeted: _dropActive.projectedValue) { providers in app.handleMediaDrop(providers) }
     }
 
     private func clearFinished() {
         app.jobs.removeAll { $0.status == .done || $0.status == .failed || $0.status == .cancelled }
-    }
-
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        var accepted = false
-        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-            accepted = true
-            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                var url: URL?
-                if let d = item as? Data { url = URL(dataRepresentation: d, relativeTo: nil) }
-                else if let u = item as? URL { url = u }
-                if let url = url {
-                    Task { @MainActor in app.addMediaURLs([url]) }
-                }
-            }
-        }
-        return accepted
+        if !app.jobs.contains(where: { $0.id == app.selectedJobID }) { app.selectedJobID = app.jobs.last?.id }
     }
 
     // MARK: Empty
@@ -92,35 +82,25 @@ struct MediaView: View {
         }
     }
 
-    private var queue: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Text(app.t("media.queue")).font(app.font(15, .semibold)).foregroundStyle(theme.text)
-                Text(app.num(app.jobs.count)).font(app.font(13)).foregroundStyle(theme.text3)
-                Spacer(minLength: 4)
-                Text(app.t("media.forNext")).font(app.font(12)).foregroundStyle(theme.text2)
-                SpeechControls()
-            }
-            .padding(.horizontal, 24).frame(height: 66)
+}
 
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(app.jobs) { job in
-                        JobCard(job: job)
-                        Hairline().padding(.leading, 62)
-                    }
+extension AppState {
+    func handleMediaDrop(_ providers: [NSItemProvider]) -> Bool {
+        var accepted = false
+        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            accepted = true
+            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                var url: URL?
+                if let d = item as? Data { url = URL(dataRepresentation: d, relativeTo: nil) }
+                else if let u = item as? URL { url = u }
+                if let url = url {
+                    Task { @MainActor in self.addMediaURLs([url]); if let id = self.jobs.last?.id { self.showJob(id) } }
                 }
-                .padding(.horizontal, 12).padding(.bottom, 20)
-            }
-            if app.jobs.contains(where: { $0.status == .done }) {
-                Hairline()
-                Text(app.t("media.emptyQueue")).font(app.font(12)).foregroundStyle(theme.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22).frame(height: 36)
             }
         }
-        .frame(maxWidth: 1080)
-        .frame(maxWidth: .infinity)
+        return accepted
     }
+
 }
 
 private struct JobCard: View {
@@ -129,34 +109,20 @@ private struct JobCard: View {
     private var app: AppState { _app.wrappedValue }
     private var _theme = SwiftUI.Environment(\.theme)
     private var theme: Theme { _theme.wrappedValue }
-    private var _hovering = SwiftUI.State<Bool>(initialValue: false)
-    private var hovering: Bool {
-        get { _hovering.wrappedValue }
-        nonmutating set { _hovering.wrappedValue = newValue }
-    }
 
     private var isVideo: Bool { job.kind == .video }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.control).frame(width: 36, height: 36)
-                CarbonIcon(name: isVideo ? "film" : "waveform", size: 15).foregroundStyle(job.status.isActive ? theme.accentText : theme.text2)
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                Text(job.name)
-                    .font(app.font(13.5, .semibold)).foregroundStyle(theme.text).lineLimit(1).truncationMode(.middle)
-                metaRow
-                statusArea
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            actions.fixedSize()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 16)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(hovering ? theme.hover : .clear))
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        VStack(spacing: 24) {
+            WaveformCanvas(signal: .empty, mode: .standby).frame(width: 350, height: 56)
+            Text(job.status == .transcribing && job.progress < 0.5 ? "Transcribing audio" :
+                 job.status == .transcribing && job.parseSpeakers ? "Identifying speakers" : app.t(job.status.key))
+                .font(app.font(26, .bold)).foregroundStyle(theme.text)
+            statusArea
+            actions
+            if !job.status.isActive { metaRow }
+        }.frame(maxWidth: 550).padding(24)
+        .foregroundStyle(theme.text)
         .contextMenu {
             if job.status == .choosing {
                 Menu(app.t("media.track")) {
@@ -276,26 +242,14 @@ private struct JobCard: View {
         case .queued, .choosing:
             Text(app.t(job.status.key)).font(app.font(12)).foregroundStyle(theme.text2)
         case .decoding, .detecting, .transcribing:
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(app.t(job.status.key)).font(app.font(12, .medium)).foregroundStyle(theme.accentText)
-
-                }
-                HStack(spacing: 16) {
-                    ProgressView("Transcription", value: max(0, min(1, (job.progress - 0.08) / 0.42)))
-                    ProgressView("Speaker detection", value: job.parseSpeakers ? max(0, min(1, (job.progress - 0.5) / 0.49)) : 0)
-                        .disabled(!job.parseSpeakers)
-                }.controlSize(.small).frame(maxWidth: 520)
-                HStack(spacing: 4) {
-                    Text(app.num("\(Int(job.progress * 100))%"))
-                    if job.eta > 0 && job.status == .transcribing {
-                        dot
-                        Text("\(app.t("media.eta")) \(app.num(formatClock(job.eta)))")
-                    }
-                }
-                .font(app.font(11.5)).foregroundStyle(theme.text3).monospacedDigit()
+            let transcription = max(0, min(1, (job.progress - 0.08) / 0.42))
+            let speakers = max(0, min(1, (job.progress - 0.5) / 0.49))
+            VStack(spacing: 14) {
+                progressRow("Transcription", value: transcription, status: "\(Int(transcription * 100))%")
+                progressRow("Speaker detection", value: speakers, status: !job.parseSpeakers ? "Off" :
+                    job.progress < 0.5 ? "Waiting" : "\(Int(speakers * 100))%")
+                if job.eta > 0 { Text(app.t("media.eta") + " " + formatClock(job.eta)).foregroundStyle(theme.text2) }
             }
-            .padding(.top, 2)
         case .done:
             if isVideo && job.usedFFmpeg {
                 Text(app.t("media.audioOnly")).font(app.font(12)).foregroundStyle(theme.text2)
@@ -312,6 +266,22 @@ private struct JobCard: View {
                 Text(app.t("media.cancelled")).font(app.font(12)).foregroundStyle(theme.text2)
             }
             .padding(.top, 1)
+        }
+    }
+
+    private func progressRow(_ label: String, value: Double, status: String) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 16) {
+                Text(label).frame(width: 145, alignment: .leading)
+                GeometryReader { geo in
+                    Capsule().fill(theme.control)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(theme.accent).frame(width: geo.size.width * value)
+                        }
+                }.frame(height: 7).accessibilityLabel(label).accessibilityValue(status)
+                Text(status).monospacedDigit().foregroundStyle(theme.text2).frame(width: 65, alignment: .trailing)
+            }.font(app.font(14, .medium))
+            Hairline()
         }
     }
 
@@ -334,8 +304,7 @@ private struct JobCard: View {
                 Button { app.removeJob(job.id) } label: { CarbonIcon(name: "trash", size: 13) }
                     .buttonStyle(CarbonIconButtonStyle()).help(app.t("media.removeFile"))
             case .decoding, .detecting, .transcribing:
-                Button { app.cancelJob(job.id) } label: { CarbonIcon(name: "xmark", size: 13) }
-                    .buttonStyle(CarbonIconButtonStyle()).help(app.t("media.cancelJob"))
+                Button("Cancel processing") { app.cancelJob(job.id) }.buttonStyle(.plain).foregroundStyle(theme.text2)
             case .done:
                 CarbonIcon(name: "checkmark.circle.fill", size: 14).foregroundStyle(theme.green).accessibilityLabel(app.t("media.done"))
                 if let id = job.projectID, app.projects.contains(where: { $0.id == id }) {

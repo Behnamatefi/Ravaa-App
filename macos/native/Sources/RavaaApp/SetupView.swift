@@ -4,14 +4,15 @@ import RavaaKit
 
 struct SetupView: View {
     @EnvironmentObject var app: AppState
+    @Environment(\.colorScheme) private var scheme
     private var step: Int { min(2, app.setupStep) }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 ForEach(0..<3) { index in
-                    Capsule().fill(index <= step ? Color.accentColor : Color.secondary.opacity(0.18)).frame(height: 4)
+                    Capsule().fill(index <= step ? Theme(scheme: scheme).accent : Color.secondary.opacity(0.18)).frame(height: 4)
                 }
-            }.padding(.horizontal, 32).padding(.vertical, 20)
+            }.padding(.horizontal, 32).padding(.vertical, 14)
                 .accessibilityElement().accessibilityLabel("Step \(step+1) of 3")
             if app.modelsProvisioning {
                 Spacer()
@@ -19,21 +20,20 @@ struct SetupView: View {
                 Spacer()
             } else {
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 10) {
                         switch step {
                         case 0:
                             Image(systemName: "waveform").font(.system(size: 60, weight: .medium))
-                                .foregroundStyle(Color.accentColor).padding(.top, 56).accessibilityHidden(true)
+                                .foregroundStyle(Theme(scheme: scheme).accent).padding(.top, 12).accessibilityHidden(true)
                             Text("Welcome to Ravaa").font(.largeTitle.bold())
                             Text("Transcribe meetings and identify speakers on your Mac. Your audio and transcripts stay here.")
                                 .font(.title3).frame(maxWidth: 410)
                             Text("Connect to the internet once to download the starter models. Then work offline.")
                                 .foregroundStyle(.secondary).frame(maxWidth: 390)
                         case 1:
-                            Text("Download Starter Models").font(.title.bold())
                             PackList(setup: true)
                         default:
-                            Image(systemName: "mic.circle.fill").font(.system(size: 56)).foregroundStyle(Color.accentColor).padding(.top, 38)
+                            Image(systemName: "mic.circle.fill").font(.system(size: 56)).foregroundStyle(Theme(scheme: scheme).accent).padding(.top, 10)
                             Text("macOS Permissions").font(.title.bold())
                             Text("Microphone access is only needed for live recording. You can import files without it.")
                                 .foregroundStyle(.secondary).frame(maxWidth: 390)
@@ -58,9 +58,9 @@ struct SetupView: View {
                         }
                     }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                         .disabled(step == 2 && !app.requiredReady)
-                }.controlSize(.large).padding(.horizontal, 28).padding(.vertical, 18)
+                }.controlSize(.large).padding(.horizontal, 28).padding(.vertical, 12)
             }
-        }.background(Color(nsColor: .windowBackgroundColor))
+        }.background(Theme(scheme: scheme).content).tint(Theme(scheme: scheme).accent)
     }
 }
 
@@ -120,9 +120,13 @@ struct PackList: View {
     var body: some View {
         let selected = app.starterSelection.intersection(ids)
         let total = selected.reduce(0) { $0 + Starter.bytes($1) }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: setup ? 5 : 12) {
             if setup {
-                Text("\(total.formatted()) bytes selected").foregroundStyle(.secondary)
+                HStack {
+                    Text("Download Starter Models").font(.title2.bold())
+                    Spacer()
+                    Text(fileSize(total) + " selected").foregroundStyle(.secondary)
+                }
             } else {
                 Toggle("Auto Update", isOn: Binding(get: { app.updatesEnabled }, set: app.setAutoUpdate))
                     .toggleStyle(.switch).controlSize(.small)
@@ -186,7 +190,9 @@ private struct PackItem: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).fontWeight(.medium)
-                    Text("\(phase) · \(fileSize(bytes))").font(.caption).foregroundStyle(.secondary)
+                    if !setup || busy || transfer?.error != nil || installed {
+                        Text(phase).font(.caption).foregroundStyle(.secondary)
+                    }
                     if !setup {
                         let active = record?.meta.upstreamRevision ?? record?.meta.sha256 ?? version
                         Text("Installed \(installed ? String(active.prefix(10)) : "—") · Available \(latest.prefix(10))").font(.caption.monospaced())
@@ -207,6 +213,7 @@ private struct PackItem: View {
                     if let error = transfer?.error { Text(error).foregroundStyle(.red).font(.callout).textSelection(.enabled) }
                 }
                 Spacer()
+                Text(fileSize(bytes)).foregroundStyle(.secondary)
                 if busy {
                     Button("Cancel") { app.cancelPack(id) }.disabled(app.installingModelID == id)
                 } else {

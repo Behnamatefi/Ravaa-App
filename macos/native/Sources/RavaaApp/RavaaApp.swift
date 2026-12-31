@@ -23,7 +23,7 @@ struct RavaaApp: App {
                 if app.workspaceReady {
                     RootView().frame(minWidth: 1000, minHeight: 660)
                 } else {
-                    SetupView().frame(minWidth: 540, minHeight: 470)
+                    SetupView().frame(minWidth: 540, maxWidth: 700, minHeight: 390, maxHeight: 450)
                 }
             }
                 .environmentObject(app)
@@ -33,15 +33,16 @@ struct RavaaApp: App {
                 .onReceive(Timer.publish(every: 300, on: .main, in: .common).autoconnect()) { _ in app.checkIfDue() }
                 .onChange(of: app.workspaceReady) { _, ready in
                     guard ready, let window = app.documentWindow else { return }
+                    window.maxSize = NSSize(width: 10000, height: 10000)
                     window.minSize = NSSize(width: 1000, height: 660)
-                    let area = window.screen?.visibleFrame.size ?? NSSize(width: 1360, height: 900)
-                    window.setContentSize(NSSize(width: min(1360, area.width), height: min(900, area.height)))
+                    let area = window.screen?.visibleFrame.size ?? NSSize(width: 1100, height: 720)
+                    window.setContentSize(NSSize(width: min(1100, area.width), height: min(720, area.height)))
                     window.center()
                 }
                 .background(WindowConfigurator())
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 640, height: 580)
+        .defaultSize(width: 1100, height: 720)
         .commands {
             if app.workspaceReady { AppCommands(app: app) }
             else { CommandGroup(replacing: .newItem) {} }
@@ -142,7 +143,12 @@ struct WindowConfigurator: NSViewRepresentable {
             w.isMovableByWindowBackground = true
             w.tabbingMode = .disallowed
             w.backgroundColor = .windowBackgroundColor
-            w.minSize = AppDelegate.sharedState?.workspaceReady == true ? NSSize(width: 1000, height: 660) : NSSize(width: 540, height: 470)
+            let ready = AppDelegate.sharedState?.workspaceReady == true
+            w.minSize = ready ? NSSize(width: 1000, height: 660) : NSSize(width: 540, height: 390)
+            if !ready {
+                w.maxSize = NSSize(width: 700, height: 450)
+                w.setContentSize(NSSize(width: 700, height: 450))
+            }
         }
         return v
     }

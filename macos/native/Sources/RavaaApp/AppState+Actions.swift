@@ -32,7 +32,7 @@ extension AppState {
         panel.allowedContentTypes = AppState.editableMediaTypes
         if panel.runModal() == .OK {
             addMediaURLs(panel.urls)
-            go(.media)
+            if let id = jobs.last?.id { showJob(id) }
         }
     }
 

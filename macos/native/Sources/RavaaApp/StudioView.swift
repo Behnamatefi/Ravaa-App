@@ -125,12 +125,18 @@ struct StudioView: View {
                     .help(app.t("nav.library")).accessibilityLabel(app.t("nav.library"))
             }
             if let p = app.selectedProject {
+                TextField(app.t("studio.untitled"), text: Binding(
+                    get: { app.selectedProject?.name ?? p.name },
+                    set: { new in app.updateSelectedProject { $0.name = new } }
+                )).textFieldStyle(.plain).font(app.font(17, .semibold)).foregroundStyle(theme.text)
+                    .lineLimit(1).frame(minWidth: 72, maxWidth: 180, alignment: .leading)
+                    .accessibilityLabel(app.t("common.name"))
                 CarbonSegmented(options: [(StudioTab.transcript, app.t("studio.transcript")),
                                           (StudioTab.subtitles, app.t("studio.subtitles"))],
                                 selection: _app.projectedValue.studioTab)
                     .fixedSize()
                 if app.studioTab == .transcript {
-                    InputMenu(icon: "text.alignleft", label: "Direction", value: app.writingDirection) {
+                    InputMenu(icon: "text.alignleft", label: "Direction", value: app.writingDirection, iconOnly: narrow) {
                         Picker("Direction", selection: _app.projectedValue.writingDirection) {
                             ForEach(["Auto", "RTL", "LTR"], id: \.self) { Text($0) }
                         }.pickerStyle(.inline)
@@ -162,7 +168,7 @@ struct StudioView: View {
                         Text(app.t("common.export"))
                     }
                 }
-                .buttonStyle(CarbonButtonStyle(variant: .primary, compact: true))
+                .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
                 .fixedSize()
                 .help(app.t("studio.exportTitle"))
                 .accessibilityLabel(app.t("studio.exportTitle"))
@@ -171,9 +177,9 @@ struct StudioView: View {
                 Spacer()
             }
         }
-        .padding(.horizontal, narrow ? 12 : 18)
+        .padding(.horizontal, narrow ? 4 : 12)
         .frame(height: 54)
-        .modifier(StudioSurface()).padding([.top, .horizontal], 16)
+        .overlay(alignment: .bottom) { Hairline() }.padding([.top, .horizontal], 16)
     }
 
     @ViewBuilder private func saveAction(narrow: Bool) -> some View {
@@ -254,7 +260,7 @@ struct StudioView: View {
                         Button(app.t("studio.beginText")) { app.addBlankParagraph() }
                             .buttonStyle(CarbonButtonStyle(variant: .secondary)).padding(.top, 30)
                     } else {
-                        LazyVStack(spacing: 3) {
+                        LazyVStack(spacing: 16) {
                             ForEach(visible, id: \.element.id) { idx, seg in
                                 SegmentRow(
                                     projectID: p.id, seg: seg,
@@ -351,18 +357,6 @@ struct StudioView: View {
     private func titleBlock(_ p: Project) -> some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField(app.t("studio.untitled"), text: Binding(
-                    get: { app.selectedProject?.name ?? p.name },
-                    set: { new in app.updateSelectedProject { $0.name = new } }
-                ))
-                .textFieldStyle(.plain)
-                .font(AppFont.font(for: TextStyle.containsPersian(p.name) ? .fa : .en, size: 22, weight: .semibold))
-                .multilineTextAlignment(app.isRTL ? .trailing : .leading)
-                .environment(\.layoutDirection, .leftToRight)
-                .frame(height: 32)
-                .foregroundStyle(theme.text)
-                .lineLimit(1)
-                .accessibilityLabel(app.t("common.name"))
                 HStack(spacing: 8) {
                     if p.language.asr != nil {
                         Text(app.languageLabel(p.language, modelId: p.modelId))
@@ -385,8 +379,8 @@ struct StudioView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.top, 24)
-        .padding(.bottom, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
         .overlay(alignment: .bottom) { Hairline().padding(.horizontal, 12) }
     }
 
@@ -481,7 +475,7 @@ private struct SegmentRow: View {
                 let canSeek = !app.liveStatus.isActive && app.selectedProject?.mediaPath != nil
                 Button { app.playback.seek(to: seg.start) } label: {
                     Text(stamp).font(.system(size: 11.5, weight: .medium).monospacedDigit())
-                        .foregroundStyle(canSeek ? theme.accentText : theme.text2)
+                        .foregroundStyle(theme.text2)
                         .environment(\.layoutDirection, .leftToRight)
                         .frame(width: hours ? 70 : 50, height: 27)
                 }
@@ -490,6 +484,13 @@ private struct SegmentRow: View {
                 .help(canSeek ? app.t("studio.jump", ["time": stamp]) : stamp)
                 .accessibilityLabel(canSeek ? app.t("studio.jump", ["time": stamp]) : stamp)
             }
+            if let sp = seg.speaker, !sp.isEmpty {
+                    Text(sp).lineLimit(2).font(AppFont.font(for: TextStyle.containsPersian(sp) ? .fa : .en, size: 14, weight: .semibold))
+                        .foregroundStyle(theme.text)
+                        .frame(width: 86, alignment: .leading)
+                        .padding(.top, 4)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
             VStack(alignment: .leading, spacing: 6) {
                 if let state = app.selectedProject?.speakers {
                     let marks = state.marks(for: seg)
@@ -498,12 +499,6 @@ private struct SegmentRow: View {
                     } else if marks.contains(where: \.review) {
                         Label("Review speaker", systemImage: "questionmark.circle")
                     }
-                }
-                if let sp = seg.speaker, !sp.isEmpty {
-                    Text(sp).font(AppFont.font(for: TextStyle.containsPersian(sp) ? .fa : .en, size: 12, weight: .semibold))
-                        .foregroundStyle(theme.accentText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.layoutDirection, .leftToRight)
                 }
                 if originalView {
                     Text(seg.originalText)

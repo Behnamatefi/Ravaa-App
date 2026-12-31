@@ -7,6 +7,7 @@ struct InputMenu<Items: View>: View {
     let label: String
     let value: String
     var limit: CGFloat = 152
+    var iconOnly = false
     @ViewBuilder var items: () -> Items
     private var _app = SwiftUI.EnvironmentObject<AppState>()
     private var app: AppState { _app.wrappedValue }
@@ -18,18 +19,30 @@ struct InputMenu<Items: View>: View {
         // Keep the frame outside the menu so the hit target stays visible.
         Menu { items() } label: {
             Label(value, systemImage: icon)
+                .labelStyle(CompactMenuLabel(iconOnly: iconOnly))
                 .font(app.font(13, .medium)).lineLimit(1).truncationMode(.middle)
         }
         .menuStyle(.borderlessButton)
+        .tint(theme.text)
         .menuIndicator(.visible)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: limit + 45)
         .padding(.horizontal, 10).frame(height: 32)
-        .background(theme.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(theme.hairlineStrong, lineWidth: 0.8))
+        .background(theme.raised, in: RoundedRectangle(cornerRadius: iconOnly ? 16 : 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: iconOnly ? 16 : 8, style: .continuous).strokeBorder(theme.hairlineStrong, lineWidth: 0.8))
         .fixedSize()
         .help(label + " · " + value)
         .accessibilityLabel(label).accessibilityValue(value)
+    }
+}
+
+private struct CompactMenuLabel: LabelStyle {
+    let iconOnly: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.icon
+            if !iconOnly { configuration.title }
+        }
     }
 }
 
@@ -40,38 +53,38 @@ struct SpeechControls: View {
 
     private var language: Binding<String> {
         Binding(get: { live ? app.liveLanguageOption : app.mediaLanguage },
-                set: { if live { app.liveLanguageOption = $0 } else { app.mediaLanguageOverride = $0 } })
+                set: { app.liveLanguageOption = $0; app.mediaLanguageOverride = $0 })
     }
 
     private var quality: Binding<QualityMode> {
         Binding(get: { live ? app.liveQuality : app.mediaQuality },
-                set: { if live { app.liveQuality = $0 } else { app.mediaQualityOverride = $0 } })
+                set: { app.liveQuality = $0; app.mediaQualityOverride = $0 })
     }
 
     var body: some View {
         let options = app.languageChoices()
         let current = options.first { $0.id == language.wrappedValue }?.label ?? language.wrappedValue.uppercased()
         HStack(spacing: 8) {
-            if app.settings.separateSpeakers != false {
-                InputMenu(icon: "person.2", label: "Speaker count", value: app.speakerCount == 0 ? "Auto" : String(app.speakerCount)) {
-                    SpeakerCountPicker(count: Binding(get: { app.speakerCount }, set: { app.speakerCount = $0 }))
-                        .pickerStyle(.inline)
-                }
-            }
             if live {
-                MicrophoneChooser()
+                MicrophoneChooser(iconOnly: true)
             }
-            InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"), value: current, limit: 127) {
+            InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"), value: current, limit: 127, iconOnly: live) {
                 Picker(app.t("settings.spokenLanguage"), selection: language) {
                     ForEach(options, id: \.id) { l in Text(l.label).tag(l.id) }
                 }
                 .pickerStyle(.inline)
             }
-            InputMenu(icon: "slider.horizontal.3", label: app.t("live.quality"), value: app.qualityName(quality.wrappedValue), limit: 110) {
+            InputMenu(icon: "slider.horizontal.3", label: app.t("live.quality"), value: app.qualityName(quality.wrappedValue), limit: 110, iconOnly: live) {
                 Picker(app.t("live.quality"), selection: quality) {
                     ForEach(QualityMode.allCases, id: \.self) { q in Text(app.qualityName(q)).tag(q) }
                 }
                 .pickerStyle(.inline)
+            }
+            if live || app.settings.separateSpeakers != false {
+                InputMenu(icon: "person.2", label: "Speaker count", value: app.speakerCount == 0 ? "Auto" : String(app.speakerCount), iconOnly: live) {
+                    SpeakerCountPicker(count: Binding(get: { app.speakerCount }, set: { app.speakerCount = $0 }))
+                        .pickerStyle(.inline)
+                }.disabled(app.settings.separateSpeakers == false)
             }
         }
         .disabled(app.modelsInTransition)
@@ -79,11 +92,12 @@ struct SpeechControls: View {
 }
 
 struct MicrophoneChooser: View {
+    var iconOnly = false
     private var _app = SwiftUI.EnvironmentObject<AppState>()
     private var app: AppState { _app.wrappedValue }
 
     var body: some View {
-        InputMenu(icon: "mic", label: app.t("settings.inputDevice"), value: app.inputDeviceLabel, limit: 176) {
+        InputMenu(icon: "mic", label: app.t("settings.inputDevice"), value: app.inputDeviceLabel, limit: 176, iconOnly: iconOnly) {
             Picker(app.t("settings.inputDevice"), selection: Binding(
                 get: { app.selectedInputUID ?? "" },
                 set: { app.selectInputDevice($0) }
