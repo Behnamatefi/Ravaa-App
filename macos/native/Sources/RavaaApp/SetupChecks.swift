@@ -1,0 +1,131 @@
+#if RAVAA_REVIEW
+import AppKit
+import AVFoundation
+import RavaaKit
+
+extension SnapshotRunner {
+    static func setupChecks(_ app: AppState, out: URL, mode: String) async {
+        guard AppPaths.hasExplicitSupportPath, AppPaths.supportDir.lastPathComponent.hasPrefix("gui-setup-"),
+              let fixture = ProcessInfo.processInfo.environment["RAVAA_TEST_MEDIA"] else { exit(2) }
+        let initial = AVCaptureDevice.authorizationStatus(for: .audio)
+        var passed: [String] = []
+        func check(_ value: Bool, _ name: String) throws {
+            guard value else { throw EngineError(name) }
+            passed.append(name)
+        }
+        func wait(_ name: String, _ predicate: () -> Bool) async throws {
+            for _ in 0..<1800 {
+                if predicate() { passed.append(name); return }
+                await sleep(100)
+            }
+            throw EngineError(name)
+        }
+        do {
+            try await wait("Verified local state") { !app.modelsProvisioning }
+            let file = URL(fileURLWithPath: fixture)
+            switch mode {
+            case "setup-first":
+                try check(!app.workspaceReady && app.setupStep == 0 && app.updatesEnabled, "Welcome with automatic updates")
+                try check(app.starterSelection == Set(Starter.required) && app.verifiedPacks.isEmpty, "Only required models selected")
+                await capture(to: out, name: "welcome")
+                app.go(.studio)
+                app.addMediaURLs([file])
+                app.enterWorkspace()
+                try check(!app.workspaceReady && app.jobs.isEmpty && app.pendingImports.count == 1, "Navigation and imports gated")
+                app.applySettings { $0.setupStep = 1 }
+                await capture(to: out, name: "starter-defaults")
+                app.applySettings { $0.starterPacks = ["ar"] }
+                app.setAutoUpdate(false)
+                await capture(to: out, name: "models")
+                app.downloadStarter()
+                try await wait("Offline failures settle") { app.installationTasks.isEmpty }
+                try check(app.setupStep == 1 && !app.requiredReady && app.transfers["core"]?.error != nil, "Failed install does not advance")
+                await capture(to: out, name: "retry")
+            case "setup-retry":
+                try check(app.setupStep == 1 && !app.updatesEnabled && app.starterSelection.contains("ar"), "Step, choice and opt-out restored")
+                app.applySettings { $0.starterPacks = [] }
+                app.downloadStarter()
+                await capture(to: out, name: "transfers", after: 800)
+                try check(app.installationTasks.count <= 2, "Bounded concurrent queue")
+                try await wait("Starter downloads completed") { app.installationTasks.isEmpty }
+                try check(app.setupStep == 2 && app.requiredReady && !app.verifiedPacks.contains("fa"), "Required hashes and runtime loads")
+                app.applySettings { $0.setupStep = 1 }
+                app.downloadStarter()
+                try check(app.setupStep == 2 && app.installationTasks.isEmpty, "Back preserves completed assets")
+                await capture(to: out, name: "permissions")
+            case "setup-finish":
+                try check(!app.workspaceReady && app.setupStep == 2 && app.requiredReady, "Resume at permissions offline")
+                app.addMediaURLs([file])
+                app.enterWorkspace()
+                try await wait("Deferred import completed offline") { app.jobs.first?.status == .done }
+                try check(app.projects.first?.speakers?.stage == .complete && (app.projects.first?.wordCount ?? 0) > 0, "Offline recognition and speakers")
+                try check((try? app.store.remove("en-fa")) == nil, "Required removal refused")
+                app.go(.models)
+                try check(app.pickModel(forLanguage: "fa") == "en-fa", "Persian available in English pack")
+                app.applySettings { $0.disabledLanguages = ["fa"] }
+                try check(!app.languageChoices().contains { $0.id == "fa" }, "Disabled language hidden")
+                app.applySettings { $0.disabledLanguages = [] }
+                await capture(to: out, name: "settings-models", after: 900)
+                app.go(.settings)
+                for section in [SettingsSection.transcription, .recording, .subtitles, .storage] {
+                    app.settingsSection = section
+                    await capture(to: out, name: "settings-" + section.rawValue, after: 500)
+                }
+            case "setup-reopen":
+                try check(app.workspaceReady && !app.updatesEnabled && app.projects.count == 1, "Offline reopen and explicit off")
+                app.applySettings { $0.nextCheck = .distantPast }
+                app.checkIfDue()
+                try check(!app.checkingUpdates, "Opt-out prevents automatic checks")
+                app.setAutoUpdate(true)
+                app.checkIfDue()
+                try await wait("Overdue offline attempt finished") { !app.checkingUpdates }
+                try check(app.settings.checkFailures == 1 && (app.settings.nextCheck ?? .distantPast) > Date(), "Missed checks coalesce and back off")
+                app.setAutoUpdate(false)
+                app.setAutoUpdate(true)
+                app.enqueuePack("en-fa", automatic: true)
+                app.setAutoUpdate(false)
+                try await wait("Automatic transfer cancelled") { app.installationTasks.isEmpty }
+                try check(app.transfers["en-fa"]?.phase == "Cancelled" && app.installedModel("en-fa")?.hasBackup == false, "Cancellation prevents activation")
+                app.applySettings { $0.speakerCount = 4; $0.fileRetries = 1 }
+                try check(app.speakerCount == 4, "Fixed speaker count propagated")
+                app.applySettings { $0.parallelJobs = 2; $0.separateSpeakers = false; $0.subtitleOffset = 1.25 }
+                app.addMediaURLs([file, file])
+                try check(app.jobs.allSatisfy { $0.speakerCount == 4 && $0.retries == 1 }, "Queue options snapshotted")
+                app.applySettings { $0.subtitleOffset = 0 }
+                try await wait("Two file jobs finished") { app.jobs.filter { $0.status == .done }.count == 2 }
+                try check(app.projects.filter { $0.offset == 1.25 && $0.speakers?.separationEnabled == false }.count == 2, "Per-job defaults retained")
+                let discard = app.projects.first!
+                let linked = discard.mediaPath
+                app.deleteProject(discard.id)
+                try check(linked != nil && !FileManager.default.fileExists(atPath: linked!) &&
+                          FileManager.default.fileExists(atPath: file.path), "Only the owned media copy is deleted")
+                app.openProject(app.projects.last!.id)
+                await capture(to: out, name: "offline-workspace", after: 900)
+                app.go(.media)
+                await capture(to: out, name: "media", after: 600)
+                app.go(.live)
+                await capture(to: out, name: "live", after: 600)
+                app.toggleSidebar()
+                await capture(to: out, name: "collapsed", after: 600)
+                app.toggleSidebar()
+            case "setup-update":
+                app.checkModelUpdates()
+                try await wait("Manual model check while automatic updates disabled") { !app.checkingUpdates }
+                try check(!app.updatesEnabled && app.settings.lastCheck != nil && app.settings.checkError == nil, "Manual check recorded")
+                try check(app.settings.nextCheck!.timeIntervalSince(app.settings.lastCheck!) == 604800, "Next due in seven days")
+                try check(app.updateCache?.packs.keys.sorted() == ["en-fa"], "No unselected packs in update cache")
+                try check(app.settings.communityAvailable != nil, "Community-1 source checked")
+                try check(Set(app.availableUpdates).isSubset(of: app.verifiedPacks), "Updates restricted to installed packs")
+            default: throw EngineError("Unknown setup scenario")
+            }
+            try check(initial == AVCaptureDevice.authorizationStatus(for: .audio), "No permission request")
+            try JSONEncoder().encode(passed).write(to: out.appendingPathComponent(mode + ".json"))
+            print(mode, passed.count, "PASS")
+            exit(0)
+        } catch {
+            print("FAIL", mode, error, app.transfers.mapValues { $0.error ?? $0.phase }, app.settings.checkError ?? "")
+            exit(1)
+        }
+    }
+}
+#endif

@@ -1,0 +1,46 @@
+{
+  "name": "ravaa-app",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Ravaa 2.0 (Graphite): a local speech-to-text studio that runs Telegram's TinyASR WebAssembly engine in the browser.",
+  "author": "AmirMohammad Fallah <a.m.fallah@aol.com>",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "npm run typecheck && npm run verify:assets && vite build",
+    "preview": "vite preview --port 4174 --strictPort",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "verify:assets": "node scripts/verify-assets.mjs",
+    "source:archive": "node scripts/build-source-archive.mjs",
+    "catalog": "node scripts/generate-catalog.mjs",
+    "sync:upstream": "node scripts/sync-upstream.mjs",
+    "bench": "node scripts/bench-native.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
+    "@fontsource-variable/vazirmatn": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "fake-indexeddb": "6.2.9",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
