@@ -199,9 +199,8 @@ final class AppState: ObservableObject {
     @Published var showAbout = false
     @Published var showLicences = false
     @Published var focusMode = false
-    @Published var libraryLayout: LibraryLayout = .list
     @Published var libraryQuery = ""
-    @Published var libraryFilter: LibraryFilter = .all
+    @Published var libraryKinds = Set(ProjectKind.allCases)
     @Published var librarySort: LibrarySort = .recent
     @Published var libraryDeleteTarget: String? = nil
     @Published var exportSheet = false

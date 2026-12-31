@@ -543,23 +543,12 @@ extension SelfTest {
         try check(ProjectArchiveCodec.restoredCopy(from: ProjectArchive(project: named), nameSuffix: " (imported)").name == "Backup (imported)", "archive: name suffix used for named projects")
 
         // --- Responsive layout invariants ---
-        try check(LibraryColumns.forWidth(940) == .wide && LibraryColumns.forWidth(939.9) == .medium, "layout: wide/medium library breakpoint")
-        try check(LibraryColumns.forWidth(800) == .medium && LibraryColumns.forWidth(799.9) == .compact, "layout: medium/compact library breakpoint")
-        try check(LibraryColumns.wide.columnCount == 7 && LibraryColumns.medium.columnCount == 6 && LibraryColumns.compact.columnCount == 4, "layout: column counts by width")
-        try check(LibraryColumns.medium.type == false && LibraryColumns.medium.words && LibraryColumns.medium.language, "layout: type column drops first")
-        try check(LibraryColumns.compact.words == false && LibraryColumns.compact.language == false && LibraryColumns.compact.duration && LibraryColumns.compact.modified, "layout: compact keeps duration and modified")
-        try check(LibraryColumns.compact.secondaryWidth == LibraryColumns.durationWidth + LibraryColumns.modifiedWidth, "layout: compact secondary width")
-        try check(LibraryColumns.wide.secondaryWidth == LibraryColumns.wordsWidth + LibraryColumns.durationWidth + LibraryColumns.languageWidth + LibraryColumns.typeWidth + LibraryColumns.modifiedWidth, "layout: wide secondary width")
         try check(StudioLayout.clampedSidebarWidth(-10) == 180 && StudioLayout.clampedSidebarWidth(500) == 320, "layout: sidebar clamp")
         try check(StudioLayout.clampedSidebarWidth(.nan) == StudioLayout.sidebarDefaultWidth && StudioLayout.clampedSidebarWidth(240.4) == 240, "layout: sidebar rounding and NaN")
         try check(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: false) == 782, "layout: content width at minimum window", "\(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: false))")
         try check(StudioLayout.contentWidth(windowWidth: 1100, sidebarWidth: 212, collapsed: false) == 882, "layout: medium library at 1100 window")
         try check(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 300, collapsed: false) == 694, "layout: compact toolbar at widest sidebar")
         try check(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: true) == 940, "layout: collapsed sidebar widens content to wide library")
-        try check(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: false) >= StudioLayout.libraryMediumFilterMinWidth, "layout: segmented filter fits default content width")
-        try check(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 300, collapsed: false) < StudioLayout.libraryMediumFilterMinWidth, "layout: filter collapses to menu below 740")
-        try check(LibraryColumns.forWidth(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: false)) == .compact, "layout: minimum window uses compact columns")
-        try check(LibraryColumns.forWidth(StudioLayout.contentWidth(windowWidth: 1000, sidebarWidth: 212, collapsed: true)) == .wide, "layout: collapsed minimum window shows all columns")
         try check(StudioLayout.studioInspectorMinWidth == 900 && StudioLayout.modelsInspectorMinWidth == 680, "layout: inspector breakpoints")
 
         // --- Localisation parity and copy menu keys ---

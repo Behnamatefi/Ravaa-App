@@ -31,9 +31,15 @@ extension SnapshotRunner {
                 try await qa.speakerEditing()
                 passed += qa.checks
                 app.go(.library)
-                try await qa.snap("library-list", after: 500)
-                app.libraryLayout = .grid
                 try await qa.snap("library-grid", after: 500)
+                app.libraryKinds = [.audio, .recording]
+                try check(app.filteredProjects.count == 1, "Multiple types include audio")
+                app.libraryKinds.remove(.audio)
+                try check(app.filteredProjects.isEmpty, "Excluded type hidden")
+                app.libraryKinds = []
+                try check(app.filteredProjects.isEmpty, "All off hides every project")
+                app.libraryKinds = Set(ProjectKind.allCases)
+                try check(app.filteredProjects.count == 1, "All restores every project")
             case "setup-first":
                 try check(!app.workspaceReady && app.setupStep == 0 && app.updatesEnabled, "Welcome with automatic updates")
                 try check(app.starterSelection == Set(Starter.required) && app.verifiedPacks.isEmpty, "Only required models selected")

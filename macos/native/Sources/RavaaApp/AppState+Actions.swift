@@ -4,8 +4,6 @@ import AppKit
 import RavaaKit
 import UniformTypeIdentifiers
 
-enum LibraryLayout: String { case list, grid }
-enum LibraryFilter: String, CaseIterable { case all, audio, video, recording }
 enum LibrarySort: String, CaseIterable { case recent, name, longest, oldest }
 enum TranscriptViewMode: String, CaseIterable { case edited, original }
 
@@ -83,13 +81,7 @@ extension AppState {
     }
 
     var filteredProjects: [Project] {
-        var list = projects
-        switch libraryFilter {
-        case .all: break
-        case .audio: list = list.filter { $0.kind == .audio }
-        case .video: list = list.filter { $0.kind == .video }
-        case .recording: list = list.filter { $0.kind == .recording }
-        }
+        var list = projects.filter { libraryKinds.contains($0.kind) }
         let q = libraryQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if !q.isEmpty {
             list = list.filter { p in

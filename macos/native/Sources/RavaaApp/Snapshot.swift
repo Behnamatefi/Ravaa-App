@@ -192,10 +192,9 @@ enum SnapshotRunner {
                 app.findOpen = false
             }
             // Library grid and search
-            app.go(.library); app.libraryLayout = .grid
+            app.go(.library)
             await sleep(600)
             await capture(to: out, name: "library-grid-light-en")
-            app.libraryLayout = .list
             // Live done state with a real take if seed provided
             app.go(.live)
             await sleep(400)
@@ -231,9 +230,8 @@ enum SnapshotRunner {
         await setSidebar(app, collapsed: false)
         app.setSidebarWidth(212)
         app.toast = nil
-        app.libraryLayout = .list
         app.libraryQuery = ""
-        app.libraryFilter = .all
+        app.libraryKinds = Set(ProjectKind.allCases)
         await setWindow(1360, 900)
         await sleep(350)
 
@@ -287,15 +285,12 @@ enum SnapshotRunner {
 
         // Grid at minimum window
         await setWindow(1000, 660)
-        app.libraryLayout = .grid
         await sleep(500)
         await capture(to: out, name: "p3-library-grid-min-light-en")
-        app.libraryLayout = .list
         await setWindow(1360, 900)
 
         // Persian RTL library: normal and narrow, light and dark
         app.applySettings { $0.uiLanguage = .fa; $0.theme = .light }
-        app.libraryLayout = .list
         await sleep(550)
         await capture(to: out, name: "p3-library-wide-light-fa")
         await setWindow(1000, 660)

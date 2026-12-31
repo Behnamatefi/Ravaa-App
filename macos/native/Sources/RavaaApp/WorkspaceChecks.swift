@@ -110,8 +110,6 @@ extension PhaseFourChecks {
         try check(try app.projectStore.all().count == 4, "Recognition cancellation cannot save a partial project")
         app.go(.library)
         app.selectedProjectID = secondID
-        app.libraryLayout = .list
-        try await snap("library-list-light-en")
         app.libraryQuery = "Morning show"
         try check(app.filteredProjects.isEmpty && app.projects.count == 4, "No-match search keeps all projects")
         try await snap("library-search-light-en")
@@ -121,15 +119,12 @@ extension PhaseFourChecks {
         await size(1000, 660, sidebar: 320)
         try await snap("library-search-min-dark-fa")
         app.libraryQuery = ""
-        try await snap("library-list-min-dark-fa")
-        app.libraryLayout = .grid
         try await snap("library-grid-min-dark-fa")
         await size()
         try await snap("library-grid-dark-fa")
         await appearance(.light, .en)
         await size(1000, 660, collapsed: true)
         try await snap("library-grid-min-light-en-collapsed")
-        app.libraryLayout = .list
         await size()
         app.duplicateProject(secondID)
         guard let copy = app.projects.first(where: { $0.mediaPath == path && $0.id != secondID }) else {
