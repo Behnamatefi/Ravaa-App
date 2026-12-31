@@ -83,9 +83,8 @@ struct WaveformDrawing: Equatable {
         case .ravaa:
             let power = Double(frame.level)
             let top = min(1, Double(frame.crest) * 1.06)
-            // Main body carries speech power. Transient peaks remain visible in
-            // the lighter outer stroke, even if they last only one window.
-            return (min(top, 0.82 * power + 0.18 * top), top)
+            let height = min(top, 0.55 * power + 0.45 * top)
+            return (height, height)
         }
     }
 
@@ -110,9 +109,11 @@ struct WaveformDrawing: Equatable {
         let last = finished ? count : Int(floor(maxTime / step))
         let drift = (maxTime / step - Double(last)) * pitch
 
-        ctx.setFillColor(blue((dark ? 0.23 : 0.16) * alpha))
-        if !idle { ctx.fill(CGRect(x: rect.minX, y: mid - pixel, width: rect.width, height: 2 * pixel)) }
         #if RAVAA_COMPARISON
+        if !idle && cursor == nil && style != .ravaa {
+            ctx.setFillColor(blue((dark ? 0.23 : 0.16) * alpha))
+            ctx.fill(CGRect(x: rect.minX, y: mid - pixel, width: rect.width, height: 2 * pixel))
+        }
         if style == .native {
             ctx.setFillColor(CGColor(gray: dark ? 0.86 : 0.12, alpha: 0.24))
             for i in 0...40 {
@@ -123,16 +124,22 @@ struct WaveformDrawing: Equatable {
         }
         #endif
 
-        let weight = max(pixel, snap(pitch * (style == .ravaa ? 0.63 : 0.55)))
+        let weight = max(pixel, snap(pitch * (style == .ravaa ? 0.46 : 0.55)))
         ctx.setLineCap(.round)
         ctx.setLineWidth(weight)
         // Strokes of the same colour share a path. Quantize only opacity,
         // keeping every timing coordinate, cap radius and measured amplitude.
         let steps = 32
+        let remaining = CGMutablePath()
         var paths = [CGMutablePath?](repeating: nil, count: steps + 1)
         func bar(_ x: CGFloat, _ value: Double, _ opacity: Double) {
             let radius = max(0, snap(half * value - weight / 2))
             guard radius >= pixel, opacity > 0 else { return }
+            if let cursor, x >= cursor {
+                remaining.move(to: CGPoint(x: x, y: mid - radius))
+                remaining.addLine(to: CGPoint(x: x, y: mid + radius))
+                return
+            }
             let bucket = max(1, min(steps, Int((Double(steps) * opacity).rounded())))
             let path: CGMutablePath
             if let existing = paths[bucket] { path = existing }
@@ -156,19 +163,21 @@ struct WaveformDrawing: Equatable {
             }
             guard top > 0 else { continue }
             let edge = (finished || idle) ? 1 : 0.55 + 0.45 * min(1, position * 8)
-            let played = cursor.map { x < $0 ? 1.0 : (dark ? 0.50 : 0.45) } ?? 1
-            let intensity = played * edge
             switch style {
             #if RAVAA_COMPARISON
             case .graphite:
-                bar(x, body, intensity * (0.35 + min(0.65, body * 0.96)))
+                bar(x, body, edge * (0.35 + min(0.65, body * 0.96)))
             case .native:
-                bar(x, body, intensity * 0.94)
+                bar(x, body, edge * 0.94)
             #endif
             case .ravaa:
-                bar(x, top, intensity * (idle ? 0.32 : 0.36))
-                bar(x, body, intensity * (0.58 + body * 0.42))
+                bar(x, top, edge)
             }
+        }
+        if !remaining.isEmpty {
+            ctx.setStrokeColor(CGColor(gray: dark ? 1 : 0, alpha: dark ? 0.23 : 0.25))
+            ctx.addPath(remaining)
+            ctx.strokePath()
         }
         for (index, path) in paths.enumerated() {
             if let path {
@@ -176,11 +185,6 @@ struct WaveformDrawing: Equatable {
                 ctx.addPath(path)
                 ctx.strokePath()
             }
-        }
-        if let cursor {
-            let x = min(rect.maxX - 2, max(rect.minX + 1, snap(cursor)))
-            ctx.setFillColor(blue(1))
-            ctx.fill(CGRect(x: x, y: rect.minY, width: 2, height: rect.height))
         }
     }
 }

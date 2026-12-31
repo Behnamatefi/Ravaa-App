@@ -78,6 +78,7 @@ struct MediaJob: Identifiable {
     var retries = 0
     var pinned: [String: String] = [:]
     var previous: Project?
+    var customTitle: String?
     var quality: QualityMode = .balanced
     var autoDetect = true
 }
@@ -685,6 +686,32 @@ final class AppState: ObservableObject {
         saveTask?.cancel()
         if saveState != .saved { saveSelectedProject() }
         return saveState == .saved
+    }
+
+    func renameHistoryItem(_ id: String, title: String) {
+        if let jobID = UUID(uuidString: id), let job = jobs.first(where: { $0.id == jobID }) {
+            updateJob(jobID) { $0.customTitle = title }
+            if !job.status.isActive, let projectID = job.projectID {
+                renameProject(projectID, title: title)
+            }
+            return
+        }
+        renameProject(id, title: title)
+    }
+
+    private func renameProject(_ id: String, title: String) {
+        guard let index = projects.firstIndex(where: { $0.id == id }), projects[index].name != title else { return }
+        if selectedProjectID == id {
+            updateSelectedProject(debounce: false, undoKey: "title-\(id)", actionName: "Rename") { $0.name = title }
+        } else {
+            var project = projects[index]
+            project.name = title
+            project.updatedAt = Date()
+            do {
+                try projectStore.save(project)
+                projects[index] = project
+            } catch { errorMessage = error.localizedDescription }
+        }
     }
 
     func duplicateProject(_ id: String) {
@@ -1369,6 +1396,9 @@ final class AppState: ObservableObject {
                 try projectStore.save(project, insertOnly: true)
             }
             refreshProjects()
+            if let title = jobs.first(where: { $0.id == id })?.customTitle {
+                renameProject(project.id, title: title)
+            }
             if token.isCancelled {
                 updateJob(id) { $0.status = .cancelled; $0.detail = self.t("media.cancelled") }
                 return

@@ -26,18 +26,18 @@ struct RootView: View {
                 if !app.focusMode && app.sidebarCollapsed != (value == .detailOnly) { app.toggleSidebar() }
             }
         )) {
-            SidebarView().background(theme.sidebar).navigationSplitViewColumnWidth(min: 192, ideal: app.sidebarWidth, max: 320)
+            SidebarView().ignoresSafeArea(.container, edges: .top).background(theme.sidebar).navigationSplitViewColumnWidth(min: 192, ideal: app.sidebarWidth, max: 320)
         } detail: {
-            HStack(alignment: .top, spacing: 0) {
-                if app.sidebarCollapsed && !app.focusMode {
-                    Button("Show Sidebar", systemImage: "sidebar.left") { app.toggleSidebar() }
-                        .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle())
-                        .help("Show Sidebar").padding(.leading, 12).padding(.top, 12)
+            VStack(spacing: 0) {
+                if app.sidebarCollapsed || app.focusMode {
+                    SidebarNavigation().frame(width: 224).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .ignoresSafeArea(.container, edges: .top)
         }
         .toolbar(removing: .sidebarToggle)
+        .toolbar(.hidden, for: .windowToolbar)
         .environment(\.locale, Locale(identifier: "en"))
         .background(theme.content)
         .tint(theme.accent)
@@ -131,7 +131,34 @@ extension EnvironmentValues {
 
 // MARK: - Sidebar
 
+private struct SidebarNavigation: View {
+    @EnvironmentObject private var app: AppState
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(app.sidebarCollapsed || app.focusMode ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.left") {
+                if app.focusMode {
+                    app.focusMode = false
+                    if !app.sidebarCollapsed { return }
+                }
+                app.toggleSidebar()
+            }
+            Spacer(minLength: 0)
+            Button("Back", systemImage: "chevron.left") { app.navigate(back: true) }
+                .disabled(app.backHistory.isEmpty)
+            Button("Forward", systemImage: "chevron.right") { app.navigate(back: false) }
+                .disabled(app.forwardHistory.isEmpty)
+        }
+        .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle(size: 26))
+        .padding(.leading, 78).padding(.trailing, 10).frame(height: 44)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
 struct SidebarView: View {
+    @State private var editingID: String?
+    @State private var draft = ""
+    @FocusState private var editingTitle: Bool
+
     private var _app = SwiftUI.EnvironmentObject<AppState>()
     private var app: AppState { _app.wrappedValue }
     private var _theme = SwiftUI.Environment(\.theme)
@@ -139,15 +166,7 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 16) {
-                Button("Hide Sidebar", systemImage: "sidebar.left") { app.toggleSidebar() }
-                Spacer()
-                Button("Back", systemImage: "arrow.left") { app.navigate(back: true) }
-                    .disabled(app.backHistory.isEmpty)
-                Button("Forward", systemImage: "arrow.right") { app.navigate(back: false) }
-                    .disabled(app.forwardHistory.isEmpty)
-            }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(theme.text2)
-                .font(.system(size: 16)).padding(.horizontal, 24).frame(height: 74)
+            SidebarNavigation()
             HStack(spacing: 12) {
                 Label { Text("Ravaa").foregroundStyle(theme.text).fixedSize() } icon: { Image(systemName: "waveform").foregroundStyle(theme.accent) }
                     .labelStyle(.titleAndIcon)
@@ -166,7 +185,7 @@ struct SidebarView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: 2) {
                     ForEach(app.jobs.reversed().filter { $0.status != .done }) { job in
-                        historyRow(job.name, selected: app.screen == .media && app.selectedJobID == job.id) {
+                        historyRow(job.customTitle ?? job.name, id: job.id.uuidString, selected: app.screen == .media && app.selectedJobID == job.id) {
                             app.showJob(job.id)
                         } indicator: {
                             if job.status.isActive || job.status == .queued {
@@ -182,7 +201,7 @@ struct SidebarView: View {
                         }
                     }
                     ForEach(app.sidebarProjects) { project in
-                        historyRow(project.name, selected: app.screen == .studio && app.selectedProjectID == project.id) {
+                        historyRow(project.name, id: project.id, selected: app.screen == .studio && app.selectedProjectID == project.id) {
                             app.openProject(project.id)
                         } indicator: {
                             if app.unreadProjects.contains(project.id) {
@@ -201,18 +220,53 @@ struct SidebarView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func historyRow<Indicator: View>(_ name: String, selected: Bool, action: @escaping () -> Void,
+    private func historyRow<Indicator: View>(_ name: String, id: String, selected: Bool, action: @escaping () -> Void,
                                             @ViewBuilder indicator: () -> Indicator) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(name).font(app.font(13.5, .medium)).lineLimit(1).truncationMode(.middle)
+        let rename = {
+            draft = name
+            editingID = id
+        }
+        return HStack {
+            if editingID == id {
+                TextField("Name", text: $draft)
+                    .textFieldStyle(.plain)
+                    .focused($editingTitle)
+                    .onAppear { editingTitle = true }
+                    .onSubmit { finishRename() }
+                    .onExitCommand { editingID = nil }
+                    .onChange(of: editingTitle) { _, focused in
+                        if !focused && editingID == id { finishRename() }
+                    }
+                    .padding(.horizontal, 6).frame(height: 26)
+                    .background(theme.content, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(theme.accent))
+            } else {
+                Text(name).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 6)
-                indicator()
-            }.padding(.horizontal, 14).frame(height: 34)
-                .foregroundStyle(selected ? theme.accentText : theme.text)
-                .background(selected ? theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 7))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).carbonHover().padding(.horizontal, 10).help(name)
+            }
+            indicator()
+        }
+        .font(app.font(13.5, .medium))
+        .padding(.horizontal, 14).frame(height: 34)
+        .foregroundStyle(selected && editingID != id ? theme.accentText : theme.text)
+        .background(selected ? theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { if editingID != id { rename() } }
+        .onTapGesture {
+            if editingID != id { action() }
+        }
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+        .accessibilityAction(named: Text("Rename"), rename)
+        .contextMenu { if editingID != id { Button("Rename", action: rename) } }
+        .carbonHover().padding(.horizontal, 10).help(name)
+    }
+
+    private func finishRename() {
+        guard let id = editingID else { return }
+        editingID = nil
+        let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !title.isEmpty { app.renameHistoryItem(id, title: title) }
     }
 
     private var footer: some View {

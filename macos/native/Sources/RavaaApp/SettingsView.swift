@@ -265,6 +265,15 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 14).frame(height: 46)
                 RowDivider()
+                HStack {
+                    Text(app.tOr("studio.direction", "Text direction", "جهت متن"))
+                        .font(app.font(13, .medium)).foregroundStyle(theme.text)
+                    Spacer()
+                    CarbonSegmented(options: [("Auto", app.tOr("studio.auto", "Auto", "خودکار")), ("RTL", "RTL"), ("LTR", "LTR")],
+                                    selection: _app.projectedValue.writingDirection)
+                }
+                .padding(.horizontal, 14).frame(height: 46)
+                RowDivider()
                 SettingsToggleRow(title: app.t("settings.timestamps"), isOn: binding(\.showTimestamps))
                 RowDivider()
                 SettingsToggleRow(title: app.t("settings.markEdits"), subtitle: app.tOr("settings.markEditsNote", "Shows the untouched engine text under edited paragraphs.", "متن دست‌نخورده موتور را زیر پاراگراف‌های ویرایش‌شده نشان می‌دهد."), isOn: binding(\.markEdits))

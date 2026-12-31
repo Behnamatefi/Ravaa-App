@@ -19,7 +19,8 @@ struct MediaView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenTopBar(title: app.jobs.first(where: { $0.id == app.selectedJobID })?.name ?? app.t("media.title")) {
+            let selectedJob = app.jobs.first(where: { $0.id == app.selectedJobID })
+            ScreenTopBar(title: selectedJob?.customTitle ?? selectedJob?.name ?? app.t("media.title")) {
                 if !app.jobs.isEmpty {
                     if finishedCount > 0 {
                         Button(app.t("media.clearDone")) { clearFinished() }

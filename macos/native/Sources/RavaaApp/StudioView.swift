@@ -120,13 +120,6 @@ struct StudioView: View {
                                           (StudioTab.subtitles, app.t("studio.subtitles"))],
                                 selection: _app.projectedValue.studioTab)
                     .fixedSize()
-                if app.studioTab == .transcript {
-                    InputMenu(icon: "text.alignleft", label: "Direction", value: app.writingDirection, iconOnly: narrow) {
-                        Picker("Direction", selection: _app.projectedValue.writingDirection) {
-                            ForEach(["Auto", "RTL", "LTR"], id: \.self) { Text($0) }
-                        }.pickerStyle(.inline)
-                    }
-                }
                 Spacer(minLength: 4)
                 saveAction(narrow: narrow)
                 undoRedoButtons
@@ -145,7 +138,6 @@ struct StudioView: View {
                 }
                 .buttonStyle(CarbonIconButtonStyle(prominent: app.focusMode))
                 .help(focusTitle).accessibilityLabel(focusTitle)
-                Rectangle().fill(theme.hairlineStrong).frame(width: 1, height: 17).padding(.horizontal, 4)
                 TranscriptCopyMenuButton()
                 Button { app.exportSheet = true } label: {
                     HStack(spacing: 6) {
@@ -153,7 +145,7 @@ struct StudioView: View {
                         Text(app.t("common.export"))
                     }
                 }
-                .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
+                .buttonStyle(CarbonButtonStyle(variant: .secondary))
                 .fixedSize()
                 .help(app.t("studio.exportTitle"))
                 .accessibilityLabel(app.t("studio.exportTitle"))
@@ -164,7 +156,8 @@ struct StudioView: View {
         }
         .padding(.horizontal, narrow ? 4 : 12)
         .frame(height: 54)
-        .overlay(alignment: .bottom) { Hairline() }.padding([.top, .horizontal], 16)
+        .padding([.top, .horizontal], 16)
+        .overlay(alignment: .bottom) { Hairline() }
     }
 
     @ViewBuilder private func saveAction(narrow: Bool) -> some View {
@@ -376,7 +369,10 @@ struct StudioView: View {
                     .fixedSize()
             }
             if app.studioTab == .transcript && p.mediaPath != nil {
-                Toggle("Follow Playback", isOn: $follow).toggleStyle(.button).controlSize(.small)
+                Toggle("Follow Playback", isOn: $follow)
+                    .toggleStyle(.button)
+                    .buttonStyle(CarbonButtonStyle(variant: follow ? .secondary : .subtle, compact: true))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(follow ? theme.accent : .clear))
                     .onChange(of: follow) { _, _ in lastTurn = nil }
             }
         }
@@ -467,7 +463,6 @@ private struct SegmentRow: View {
     }
 
     var body: some View {
-        let dir = app.writingDirection == "Auto" ? TextStyle.textDirection(originalView ? seg.originalText : seg.text) : app.writingDirection.lowercased()
         let empty = seg.originalText.isEmpty && seg.text.isEmpty
         let hours = (app.selectedProject?.duration ?? 0) >= 3600
         HStack(alignment: .top, spacing: 10) {
@@ -486,19 +481,25 @@ private struct SegmentRow: View {
                 .accessibilityLabel(canSeek ? app.t("studio.jump", ["time": stamp]) : stamp)
             }
             if let sp = seg.speaker, !sp.isEmpty {
-                    Text(sp).lineLimit(2).font(AppFont.font(for: TextStyle.containsPersian(sp) ? .fa : .en, size: 14, weight: .semibold))
-                        .foregroundStyle(theme.text)
-                        .frame(width: 90, alignment: .leading)
-                        .padding(.top, 4)
-                        .environment(\.layoutDirection, .leftToRight)
-                }
+                Text(sp).lineLimit(2).font(AppFont.font(for: TextStyle.containsPersian(sp) ? .fa : .en, size: 14, weight: .semibold))
+                    .foregroundStyle(theme.text)
+                    .frame(width: 90, alignment: .leading)
+                    .frame(minHeight: 27)
+                    .environment(\.layoutDirection, .leftToRight)
+            } else {
+                Color.clear.frame(width: 90, height: 27).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 if let state = app.selectedProject?.speakers {
                     let marks = state.marks(for: seg)
                     if marks.contains(where: \.overlap) {
                         Label("Simultaneous speech", systemImage: "waveform")
+                            .font(app.font(13, .medium)).foregroundStyle(theme.text2)
+                            .frame(height: 27).environment(\.layoutDirection, .leftToRight)
                     } else if marks.contains(where: \.review) {
                         Label("Review speaker", systemImage: "questionmark.circle")
+                            .font(app.font(13, .medium)).foregroundStyle(theme.text2)
+                            .frame(height: 27).environment(\.layoutDirection, .leftToRight)
                     }
                 }
                 Group {
@@ -534,17 +535,17 @@ private struct SegmentRow: View {
             Menu {
                 actions
             } label: {
-                CarbonIcon(name: "ellipsis", size: 14, weight: .medium).frame(width: 24, height: 26)
+                CarbonIcon(name: "ellipsis", size: 14, weight: .medium).foregroundStyle(theme.text).frame(width: 24, height: 27)
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .opacity(isHovered || isSelected ? 1 : 0.3)
+            .menuStyle(.borderlessButton).tint(theme.text).menuIndicator(.hidden).fixedSize()
+            .opacity(isHovered || isSelected ? 1 : 0.65)
             .help(app.t("studio.paragraphActions")).accessibilityLabel(app.t("studio.paragraphActions"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isSelected ? theme.accentSoft.opacity(0.55) : (isHovered ? theme.hover.opacity(0.55) : Color.clear))
+                .fill(isHovered && !isSelected ? theme.hover.opacity(0.55) : Color.clear)
         )
         .overlay(alignment: .leading) {
             if isSelected { RoundedRectangle(cornerRadius: 2).fill(theme.accent).frame(width: 2.5).padding(.vertical, 8) }

@@ -86,7 +86,7 @@ def resources(files):
     for line in art:
         digest, name = line.split()
         require(sha(RES / 'RavaaArt' / name) == digest, name)
-    require(sha(RES / 'Ravaa.icns') == 'f3426b449515289cb047822c41bc4c497fab576fce2785c75414e845a29e2cf7', 'icon')
+    require(sha(RES / 'Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1', 'icon')
     require(sha(MAC / 'scripts/phase5/background.tiff') == 'ca5104b40fb3767578f32853d073c3d009f5845760dce97b3fd3da2fcb2645e9', 'DMG art')
     require(sha(WEB / 'NOTICE') == sha(WEB / 'public/legal/NOTICE.txt'), 'web notices')
     for copy in (WEB / 'LICENSE', WEB / 'public/legal/LICENSE.txt', RES / 'legal/LICENSE.txt',

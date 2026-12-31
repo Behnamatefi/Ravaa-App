@@ -69,7 +69,7 @@ def audit(bundle):
         'en-ru-uk.tzf.gz', 'fa.tzf.gz', 'silero_vad.onnx.gz', 'tinylid.bin.gz', 'tinypar.tpar.gz']
     icon = res / 'Ravaa.icns'
     assert info['CFBundleIconFile'] == icon.name
-    assert digest(icon) == digest(root / 'native/Resources/Ravaa.icns') == 'f3426b449515289cb047822c41bc4c497fab576fce2785c75414e845a29e2cf7'
+    assert digest(icon) == digest(root / 'native/Resources/Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1'
     for p in (root / 'native/Resources/legal').glob('*.txt'):
         assert digest(res / 'legal' / p.name) == digest(p)
     locales = json.loads((res / 'Localizable.json').read_text())

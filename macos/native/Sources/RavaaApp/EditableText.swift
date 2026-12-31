@@ -23,7 +23,6 @@ final class TimedTextView: NSTextView {
         active = nil
         times.removeAll()
         layoutManager?.removeTemporaryAttribute(.backgroundColor, forCharacterRange: NSRange(location: 0, length: string.utf16.count))
-        backgroundColor = .clear
         guard let segment, let player else { return }
         let text = string as NSString
         var cursor = 0
@@ -36,10 +35,6 @@ final class TimedTextView: NSTextView {
         observation = player.$seconds.sink { [weak self] time in
             guard let self, !self.hasMarkedText() else { return }
             let current = self.player?.highlightedSegment(at: time) == segment.id
-            if self.drawsBackground != current {
-                self.backgroundColor = current ? NSColor.systemOrange.withAlphaComponent(0.06) : .clear
-                self.drawsBackground = current
-            }
             let next = current ? (self.times.last { $0.1.start <= time } ?? self.times.first)?.0 : nil
             guard next != self.active else { return }
             if let old = self.active, NSMaxRange(old) <= self.string.utf16.count {

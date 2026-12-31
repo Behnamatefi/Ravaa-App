@@ -131,21 +131,19 @@ struct TranscriptCopyMenuButton: View {
                     CarbonIcon(name: "doc.on.doc", size: 12)
                     Text(app.t("copy.menu")).font(app.font(12.5, .medium))
                 }
-                .padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
+                .padding(.leading, 14).padding(.trailing, 4).frame(height: 34).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(app.t("copy.menuHelp"))
-            Rectangle().fill(theme.hairlineStrong).frame(width: 1, height: 15)
             Menu {
                 TranscriptCopyMenuItems(scope: .full, includeSelectionItem: app.screen == .studio)
             } label: {
-                CarbonIcon(name: "chevron.down", size: 9, weight: .semibold).frame(width: 25, height: 28)
+                CarbonIcon(name: "chevron.down", size: 10, weight: .semibold).foregroundStyle(theme.text).frame(width: 26, height: 34)
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .menuStyle(.borderlessButton).tint(theme.text).menuIndicator(.hidden).fixedSize()
             .help(app.t("copy.transcriptAs")).accessibilityLabel(app.t("copy.transcriptAs"))
         }
         .foregroundStyle(theme.text)
-        .background(theme.raised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(theme.hairlineStrong, lineWidth: 0.8))
         .fixedSize()
         .disabled(app.outputProject == nil)

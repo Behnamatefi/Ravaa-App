@@ -53,9 +53,26 @@ struct RavaaApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var sharedState: AppState?
     private var pendingURLs: [URL] = []
+    private var studioKeys: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        // The text view can consume the shortcut before SwiftUI receives the menu command.
+        studioKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let handled = MainActor.assumeIsolated {
+                guard let app = Self.sharedState, app.screen == .studio,
+                      let window = event.window, window === app.documentWindow,
+                      window.attachedSheet == nil, (window.firstResponder as? NSTextView)?.isFieldEditor != true,
+                      event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
+                switch event.modifierFlags.intersection([.command, .shift, .control, .option]) {
+                case .command: app.undoTranscript()
+                case [.command, .shift]: app.redoTranscript()
+                default: return false
+                }
+                return true
+            }
+            return handled ? nil : event
+        }
         NSApp.activate(ignoringOtherApps: true)
         #if RAVAA_REVIEW
         // Only explicitly isolated runs may seed sample data or exercise destructive tests.
@@ -120,6 +137,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let studioKeys { NSEvent.removeMonitor(studioKeys) }
         AppDelegate.sharedState?.flushSave()
         AppDelegate.sharedState?.captureStopOnQuit()
     }
