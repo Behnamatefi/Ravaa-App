@@ -62,7 +62,7 @@ struct StudioView: View {
                         }
                     }
                 } else {
-                    EmptyWorkspace(art: .transcriptEmpty, title: app.t("studio.emptyTitle"),
+                    EmptyWorkspace(title: app.t("studio.emptyTitle"),
                                    detail: app.t("studio.noSelection")) {
                         HStack(spacing: 10) {
                             Button(app.t("studio.new")) { app.newEmptyTranscript() }
@@ -114,12 +114,12 @@ struct StudioView: View {
                     get: { app.selectedProject?.name ?? p.name },
                     set: { new in app.updateSelectedProject { $0.name = new } }
                 )).textFieldStyle(.plain).font(app.font(17, .semibold)).foregroundStyle(theme.text)
-                    .lineLimit(1).frame(minWidth: 72, maxWidth: 180, alignment: .leading)
+                    .lineLimit(1).frame(minWidth: 72, maxWidth: 360, alignment: .leading)
                     .accessibilityLabel(app.t("common.name"))
-                CarbonSegmented(options: [(StudioTab.transcript, app.t("studio.transcript")),
-                                          (StudioTab.subtitles, app.t("studio.subtitles"))],
-                                selection: _app.projectedValue.studioTab)
-                    .fixedSize()
+                if app.studioTab == .subtitles {
+                    Button("Back to transcript") { app.studioTab = .transcript }
+                        .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
+                }
                 Spacer(minLength: 4)
                 saveAction(narrow: narrow)
                 undoRedoButtons
@@ -727,6 +727,7 @@ struct InspectorView: View {
     private var _theme = SwiftUI.Environment(\.theme)
     private var theme: Theme { _theme.wrappedValue }
     let project: Project
+    @State private var section = "Editing"
 
     private var selectedSegment: Segment? {
         guard let id = app.selectedSegmentID else { return nil }
@@ -735,24 +736,46 @@ struct InspectorView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                let names = Set(project.segments.compactMap(\.speaker)).union(project.speakers?.aliases.values.map { $0 } ?? [])
-                if !names.isEmpty {
-                    sectionTitle("Speakers · Entire transcript")
-                    ForEach(names.filter { !$0.isEmpty }.sorted(), id: \.self) { name in
-                        SpeakerRename(name: name)
+            VStack(alignment: .leading, spacing: 22) {
+                if section == "Editing" {
+                    if selectedSegment != nil { segmentSection }
+                    let names = Set(project.segments.compactMap(\.speaker)).union(project.speakers?.aliases.values.map { $0 } ?? [])
+                    if !names.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            sectionTitle("Speakers")
+                            Text("Rename across the entire transcript").font(app.font(12)).foregroundStyle(theme.text2)
+                            ForEach(names.filter { !$0.isEmpty }.sorted(), id: \.self) { name in
+                                SpeakerRename(name: name)
+                            }
+                        }
                     }
+                    if names.isEmpty && selectedSegment == nil {
+                        Text("Select a paragraph to edit its speaker or split and merge text.")
+                            .font(app.font(13)).foregroundStyle(theme.text2)
+                    }
+                    cueSettingsSection
+                } else if section == "Run" {
+                    RunSettings(project: project).id(project.id)
+                } else {
+                    detailsSection
+                    fileSection
                 }
-                if selectedSegment != nil { segmentSection }
-                if project.duration > 0 { RunSettings(project: project).id(project.id) }
-                cueSettingsSection
-                detailsSection
-                fileSection
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 16)
-            .padding(.bottom, 28)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 18)
         }
+        .id(section)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Studio settings").font(app.font(17, .semibold))
+                CarbonSegmented(options: (project.duration > 0 ? ["Editing", "Run", "Details"] : ["Editing", "Details"]).map { ($0, $0) },
+                                selection: $section)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .overlay(alignment: .bottom) { Hairline() }
+        }
+        .onChange(of: project.id) { _, _ in section = "Editing" }
         .foregroundStyle(theme.text)
         .background(theme.raised.opacity(0.52), in: RoundedRectangle(cornerRadius: 16))
         .modifier(StudioSurface())
@@ -762,11 +785,10 @@ struct InspectorView: View {
     }
 
     private var inspectorTitle: some View {
-        Text(app.t("studio.details").uppercased())
-            .font(app.font(11, .semibold)).tracking(app.settings.uiLanguage == .fa ? 0 : 0.4).foregroundStyle(theme.text3)
+        sectionTitle(app.t("studio.details"))
     }
     private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased()).font(app.font(11, .semibold)).tracking(app.settings.uiLanguage == .fa ? 0 : 0.4).foregroundStyle(theme.text3)
+        Text(text).font(app.font(14, .semibold)).foregroundStyle(theme.text)
     }
 
     @ViewBuilder private var segmentSection: some View {
@@ -795,7 +817,7 @@ struct InspectorView: View {
                 .padding(.horizontal, 10).frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 7).fill(theme.raised))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(theme.hairline, lineWidth: 1))
-                Text("Selected turns only (\(app.selectedSegmentIDs.count))")
+                Text("Selected turns only (\(app.selectedSegmentIDs.count))").font(app.font(12)).foregroundStyle(theme.text2)
                 HStack(spacing: 6) {
                     Button(app.t("studio.split")) { app.splitSegment(seg.id) }.buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true)).frame(maxWidth: .infinity).disabled(cleanWords(seg.words).count < 2).help(app.t("studio.splitHelp"))
                     Button(app.t("studio.merge")) { app.mergeWithNext(seg.id) }.buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true)).frame(maxWidth: .infinity).disabled(project.segments.last?.id == seg.id)
@@ -815,7 +837,12 @@ struct InspectorView: View {
 
     @ViewBuilder private var cueSettingsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionTitle(app.tOr("studio.cueSettings", "Cue settings", "تنظیمات زیرنویس"))
+            sectionTitle("Subtitles")
+            Button(app.studioTab == .subtitles ? "Back to transcript" : "Edit subtitles") {
+                app.studioTab = app.studioTab == .subtitles ? .transcript : .subtitles
+                app.inspectorPopoverVisible = false
+            }
+            .buttonStyle(CarbonButtonStyle(variant: .secondary, fullWidth: true))
             CarbonCard(padding: 0) {
                 VStack(spacing: 0) {
                     CueControls(settings: project.cueSettings, offset: project.offset) { key, cues, offset in
@@ -944,6 +971,6 @@ struct StepperRow: View {
             }
             .background(RoundedRectangle(cornerRadius: 6).fill(theme.control))
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
+        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 }

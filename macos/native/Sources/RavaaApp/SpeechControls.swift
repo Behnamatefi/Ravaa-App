@@ -47,17 +47,16 @@ private struct CompactMenuLabel: LabelStyle {
 }
 
 struct SpeechControls: View {
-    var live = false
     private var _app = SwiftUI.EnvironmentObject<AppState>()
     private var app: AppState { _app.wrappedValue }
 
     private var language: Binding<String> {
-        Binding(get: { live ? app.liveLanguageOption : app.mediaLanguage },
+        Binding(get: { app.liveLanguageOption },
                 set: { app.liveLanguageOption = $0; app.mediaLanguageOverride = $0 })
     }
 
     private var quality: Binding<QualityMode> {
-        Binding(get: { live ? app.liveQuality : app.mediaQuality },
+        Binding(get: { app.liveQuality },
                 set: { app.liveQuality = $0; app.mediaQualityOverride = $0 })
     }
 
@@ -70,34 +69,17 @@ struct SpeechControls: View {
     var body: some View {
         let options = app.languageChoices()
         HStack(spacing: 8) {
-            if live {
-                CapturePicker(icon: "mic", title: app.t("settings.inputDevice"),
-                    selection: Binding(get: { app.selectedInputUID ?? "" }, set: app.selectInputDevice),
-                    options: [("", app.t("live.inputDefault"))] + app.inputDevices.map { ($0.uid, $0.name) }, defaultValue: "")
-                CapturePicker(icon: "globe", title: app.t("settings.spokenLanguage"), selection: language,
-                              options: options.map { ($0.id, $0.label) }, defaultValue: "auto")
-                CapturePicker(icon: "slider.horizontal.3", title: app.t("live.quality"), selection: quality,
-                              options: QualityMode.allCases.map { ($0, app.qualityName($0)) }, defaultValue: .accurate)
-                CapturePicker<Int>(icon: "person.2", title: "Speaker count", selection: Binding<Int>(
-                    get: { app.speakerCount }, set: { app.speakerCount = $0 }),
-                    options: speakerOptions, defaultValue: 0)
-                    .disabled(app.settings.separateSpeakers == false)
-            } else {
-                InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"),
-                          value: options.first { $0.id == language.wrappedValue }?.label ?? language.wrappedValue) {
-                    Picker(app.t("settings.spokenLanguage"), selection: language) {
-                        ForEach(options, id: \.id) { Text($0.label).tag($0.id) }
-                    }.pickerStyle(.inline)
-                }
-                InputMenu(icon: "slider.horizontal.3", label: app.t("live.quality"), value: app.qualityName(quality.wrappedValue)) {
-                    Picker(app.t("live.quality"), selection: quality) {
-                        ForEach(QualityMode.allCases, id: \.self) { Text(app.qualityName($0)).tag($0) }
-                    }.pickerStyle(.inline)
-                }
-                if app.settings.separateSpeakers != false {
-                    SpeakerCountPicker(count: Binding(get: { app.speakerCount }, set: { app.speakerCount = $0 }))
-                }
-            }
+            CapturePicker(icon: "mic", title: app.t("settings.inputDevice"),
+                selection: Binding(get: { app.selectedInputUID ?? "" }, set: app.selectInputDevice),
+                options: [("", app.t("live.inputDefault"))] + app.inputDevices.map { ($0.uid, $0.name) }, defaultValue: "")
+            CapturePicker(icon: "globe", title: app.t("settings.spokenLanguage"), selection: language,
+                          options: options.map { ($0.id, $0.label) }, defaultValue: "auto")
+            CapturePicker(icon: "slider.horizontal.3", title: app.t("live.quality"), selection: quality,
+                          options: QualityMode.allCases.map { ($0, app.qualityName($0)) }, defaultValue: .accurate)
+            CapturePicker<Int>(icon: "person.2", title: "Speaker count", selection: Binding<Int>(
+                get: { app.speakerCount }, set: { app.speakerCount = $0 }),
+                options: speakerOptions, defaultValue: 0)
+                .disabled(app.settings.separateSpeakers == false)
         }.disabled(app.modelsInTransition)
     }
 }

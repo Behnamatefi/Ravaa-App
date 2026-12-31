@@ -430,8 +430,14 @@ final class AppState: ObservableObject {
 
     func go(_ target: Screen, job: UUID? = nil, previous: Destination? = nil) {
         guard workspaceReady else { return }
+        if target == .media && jobs.isEmpty {
+            go(.live, previous: previous)
+            return
+        }
         if target == .settings || target == .models {
             if target == .models { settingsSection = .languages }
+            else if screen == .studio { settingsSection = .editor }
+            showSearch = false
             showSettings = true
             return
         }
@@ -1475,6 +1481,7 @@ final class AppState: ObservableObject {
         if job.status.isActive { cancelJob(id) }
         jobs.removeAll { $0.id == id }
         if selectedJobID == id { selectedJobID = jobs.last?.id }
+        if jobs.isEmpty && screen == .media { go(.live) }
     }
 
     func openJobTranscript(_ id: UUID) {

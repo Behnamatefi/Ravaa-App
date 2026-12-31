@@ -58,13 +58,31 @@ struct RootView: View {
             }
         }
         .animation(app.reduceMotion ? nil : .easeOut(duration: 0.18), value: app.toast)
-        .sheet(isPresented: _app.projectedValue.showSettings) {
-            SettingsView().frame(width: 820, height: 620)
+        .disabled(app.showSettings || app.showSearch)
+        .overlay {
+            if app.showSettings || app.showSearch {
+                ZStack {
+                    Color.black.opacity(0.35).contentShape(Rectangle())
+                        .onTapGesture {
+                            app.showSettings = false
+                            app.showSearch = false
+                        }
+                    if app.showSettings {
+                        SettingsView().frame(width: 820, height: 620)
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
+                            .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(theme.hairlineStrong))
+                            .shadow(color: .black.opacity(0.22), radius: 24, y: 8)
+                    } else {
+                        ProjectSearch(scope: app.screen == .studio ? app.selectedProject : nil)
+                            .shadow(color: .black.opacity(0.22), radius: 24, y: 8)
+                    }
+                }
                 .environmentObject(app).environment(\.theme, theme).tint(theme.accent)
-        }
-        .sheet(isPresented: _app.projectedValue.showSearch) {
-            ProjectSearch(scope: app.screen == .studio ? app.selectedProject : nil).environmentObject(app).environment(\.theme, theme)
-                .presentationBackground(.clear)
+                .onExitCommand {
+                    app.showSettings = false
+                    app.showSearch = false
+                }
+            }
         }
         .sheet(isPresented: _app.projectedValue.showRecovery) {
             RecoverySheet()
@@ -177,7 +195,7 @@ struct SidebarView: View {
                     .foregroundStyle(app.unreadFirst ? theme.accentText : theme.text2)
                     .help("Unread first").accessibilityAddTraits(app.unreadFirst ? .isSelected : [])
                 Button("Search", systemImage: "magnifyingglass") { app.showSearch = true }
-                    .foregroundStyle(theme.text2).help("Search ⌘Z")
+                    .foregroundStyle(theme.text2).help("Search ⌘K")
             }.labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 16))
                 .padding(.horizontal, 14).padding(.bottom, 22)
             SidebarRow(screen: .live, collapsed: false, badge: 0)

@@ -31,8 +31,7 @@ struct LibraryView: View {
                     if app.projects.isEmpty {
                         emptyLibrary
                     } else if list.isEmpty {
-                        EmptyWorkspace(art: .searchEmpty,
-                                       title: app.t(app.libraryQuery.isEmpty ? "library.noFiltered" : "library.noResults", ["q": app.libraryQuery]),
+                        EmptyWorkspace(title: app.t(app.libraryQuery.isEmpty ? "library.noFiltered" : "library.noResults", ["q": app.libraryQuery]),
                                        detail: app.t("library.noResultsBody")) {
                             Button(app.t("library.clearFilters")) { app.libraryQuery = ""; app.libraryKinds = Set(ProjectKind.allCases) }
                                 .buttonStyle(CarbonButtonStyle(variant: .secondary))
@@ -71,7 +70,7 @@ struct LibraryView: View {
     }
 
     private var emptyLibrary: some View {
-        EmptyWorkspace(art: .libraryEmpty, title: app.t("library.empty"), detail: app.t("library.emptyBody")) {
+        EmptyWorkspace(title: app.t("library.empty"), detail: app.t("library.emptyBody")) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 9) { emptyActions }
                 VStack(spacing: 9) { emptyActions }

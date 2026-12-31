@@ -57,15 +57,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        // The text view can consume the shortcut before SwiftUI receives the menu command.
+        // The text view can consume shortcuts before SwiftUI receives the menu command.
         studioKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let handled = MainActor.assumeIsolated {
-                guard let app = Self.sharedState, app.screen == .studio,
+                guard let app = Self.sharedState, !app.showSettings, !app.showSearch,
                       let window = event.window, window === app.documentWindow,
-                      window.attachedSheet == nil, (window.firstResponder as? NSTextView)?.isFieldEditor != true,
-                      event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
-                switch event.modifierFlags.intersection([.command, .shift, .control, .option]) {
-                case .command: app.showSearch = true
+                      window.attachedSheet == nil else { return false }
+                let keys = event.modifierFlags.intersection([.command, .shift, .control, .option])
+                let key = event.charactersIgnoringModifiers?.lowercased()
+                if keys == .command && (key == "k" || event.keyCode == 40) {
+                    app.showSearch = true
+                    return true
+                }
+                guard app.screen == .studio, (window.firstResponder as? NSTextView)?.isFieldEditor != true,
+                      key == "z" else { return false }
+                switch keys {
+                case .command: app.undoTranscript()
                 case [.command, .shift]: app.redoTranscript()
                 default: return false
                 }
@@ -97,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !media.isEmpty else { return }
         DispatchQueue.main.async {
             AppDelegate.sharedState?.addMediaURLs(media)
-            AppDelegate.sharedState?.go(.media)
+            if let app = AppDelegate.sharedState, let id = app.jobs.last?.id { app.showJob(id) }
         }
     }
 
@@ -190,11 +197,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(after: .undoRedo) {
-            Button("Search Ravaa") { app.showSearch = true }.keyboardShortcut("z", modifiers: .command)
-                .disabled(app.showSettings || app.showRecovery || app.exportSheet)
+            Button("Search Ravaa") { app.showSearch = true }.keyboardShortcut("k", modifiers: .command)
+                .disabled(app.showSettings || app.showSearch || app.showRecovery || app.exportSheet)
         }
         CommandGroup(replacing: .undoRedo) {
             Button(app.tOr("studio.undo", "Undo", "واگرد")) { app.undoTranscript() }
+                .keyboardShortcut("z", modifiers: .command)
             Button(app.tOr("studio.redo", "Redo", "ازنو")) { app.redoTranscript() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }

@@ -76,7 +76,7 @@ def audit(bundle):
     assert locales['en'].keys() == locales['fa'].keys() and all(v.strip() for m in locales.values() for v in m.values())
     verify_distribution(contents, res, macho)
     return dict(identifier=info['CFBundleIdentifier'], logicalBytes=size(bundle), allocatedKiB=int(tool('du', '-sk', bundle).split()[0]),
-                strictSignature='ad hoc', developmentTools=False, inkBytes=size(res / 'RavaaArt'), modelBytes=size(res / 'Models'),
+                strictSignature='ad hoc', developmentTools=False, modelBytes=size(res / 'Models'),
                 legalBytes=size(res / 'legal'), iconICNS=digest(icon),
                 strings={k:len(v) for k,v in locales.items()}, binaries=[inspect(p) for p in sorted(macho)])
 
@@ -94,13 +94,6 @@ def verify_distribution(contents, res, macho):
     for name in ['catalog.json', 'Localizable.json']:
         expected.add(res / name)
         assert digest(res / name) == digest(kit / name)
-    art = (inputs / 'RavaaArt.sha256').read_text().splitlines()
-    assert len(art) == 32
-    for line in art:
-        sha, name = line.split()
-        image = res / 'RavaaArt' / name
-        expected.add(image)
-        assert digest(image) == sha
     catalog = json.loads((res / 'catalog.json').read_text())
     models = {m['gzFile']: (m['sha256'], m['upstreamGzSha256']) for m in catalog['models'] if m['id'] in ('fa', 'en-ru-uk')}
     models.update({m['gzFile']: (m['rawSha256'], m['gzSha256']) for m in catalog['helperAssets'].values()})

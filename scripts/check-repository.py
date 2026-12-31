@@ -81,11 +81,6 @@ def resources(files):
     require(len(clips) == 4 and set(clips) == {p for p in files if p.suffix == '.wav'}, 'audio inventory')
     for clip, digest in clips.items():
         require(sha(clip) == digest, clip)
-    art = (RES / 'RavaaArt.sha256').read_text().splitlines()
-    require(len(art) == 32, 'Ink manifest')
-    for line in art:
-        digest, name = line.split()
-        require(sha(RES / 'RavaaArt' / name) == digest, name)
     require(sha(RES / 'Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1', 'icon')
     require(sha(MAC / 'scripts/phase5/background.tiff') == 'ca5104b40fb3767578f32853d073c3d009f5845760dce97b3fd3da2fcb2645e9', 'DMG art')
     require(sha(WEB / 'NOTICE') == sha(WEB / 'public/legal/NOTICE.txt'), 'web notices')
@@ -103,7 +98,7 @@ def resources(files):
         other = probe['models'][pack['id']]
         require(other['sha256'] == pack['sha256'], pack['id'])
         require(other['langs'] == [lang['code'] for lang in pack['langs']], pack['id'])
-    print(f"{len(clips)} FLEURS clips, {len(art)} illustrations, {len(native['models'])} speech packs")
+    print(f"{len(clips)} FLEURS clips, {len(native['models'])} speech packs")
 
 
 if __name__ == '__main__':

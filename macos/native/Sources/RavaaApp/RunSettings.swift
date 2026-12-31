@@ -4,6 +4,7 @@ import RavaaKit
 struct SpeakerRename: View {
     @EnvironmentObject var app: AppState
     let name: String
+    @Environment(\.theme) private var theme
     @State private var draft = ""
 
     private func save() {
@@ -18,7 +19,9 @@ struct SpeakerRename: View {
                 .accessibilityLabel("Rename \(name) throughout the transcript")
                 .onChange(of: name, initial: true) { _, value in draft = value }
                 .onSubmit(save)
-            Button("Apply", action: save).disabled(draft == name || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .textFieldStyle(.plain).padding(.horizontal, 10).frame(height: 32)
+                .background(theme.raised, in: RoundedRectangle(cornerRadius: 8))
+            Button("Apply", action: save).buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true)).disabled(draft == name || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 }
@@ -49,8 +52,8 @@ struct RunSettings: View {
             count != (project.speakers?.speakerCount ?? (project.speakers?.twoSpeakers == true ? 2 : 0)) ? "Speakers \(count == 0 ? "Auto" : String(count))" : nil,
             separate != (project.speakers?.separationEnabled ?? true) ? "Separation \(separate ? "on" : "off")" : nil
         ].compactMap { $0 }
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Run Settings").font(.headline)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Transcription settings").font(app.font(14, .semibold))
             Picker("Language", selection: $language) {
                 ForEach(app.languageChoices(), id: \.id) { Text($0.label).tag($0.id) }
             }
@@ -70,11 +73,13 @@ struct RunSettings: View {
                     count = app.settings.speakerCount ?? 0
                     separate = app.settings.separateSpeakers ?? true
                 }
+                .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
                 Button("Re-run") {
                     guard app.flushSave(), let path = project.mediaPath else { return }
                     app.addMediaURLs([URL(fileURLWithPath: path)], rerun: project, languageOverride: language, quality: quality, count: count, separate: separate)
                     app.go(.media)
-                }.disabled(!FileManager.default.fileExists(atPath: project.mediaPath ?? ""))
+                }.buttonStyle(CarbonButtonStyle(variant: .primary, compact: true))
+                    .disabled(!FileManager.default.fileExists(atPath: project.mediaPath ?? ""))
             }
             if let state = project.speakers {
                 Text("ASR \(state.asrVersion.prefix(10)) · Community-1 \(state.modelVersion?.prefix(10) ?? (state.separationEnabled == false ? "off" : "pending"))").font(.caption)

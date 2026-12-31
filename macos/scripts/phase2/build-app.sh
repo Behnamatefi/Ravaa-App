@@ -80,13 +80,6 @@ codesign --verify --strict "$APP/Contents/Helpers/RavaaMedia"
 cp "$SRC_RES/Localizable.json" "$APP/Contents/Resources/Localizable.json"
 cp "$SRC_RES/catalog.json" "$APP/Contents/Resources/catalog.json"
 
-# Only the approved bitmaps ship. Masters, preview, manifests and catalogues
-# are design inputs and stay outside the bundle.
-ART="$APP/Contents/Resources/RavaaArt"
-mkdir -p "$ART"
-cp "$RES/RavaaArt/"Ravaa*.png "$ART/"
-(cd "$ART" && test "$(ls -1 | wc -l | tr -d ' ')" = 32 && shasum -a 256 -c "$RES/RavaaArt.sha256" >/dev/null)
-
 # Bundled fonts (Vazirmatn and Inter, SIL OFL 1.1)
 cp "$RES/Fonts/"*.ttf "$APP/Contents/Resources/Fonts/"
 cp "$RES/Fonts/"*-OFL.txt "$APP/Contents/Resources/Fonts/"

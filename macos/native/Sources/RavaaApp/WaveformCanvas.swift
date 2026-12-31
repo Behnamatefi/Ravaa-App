@@ -52,6 +52,7 @@ struct WaveformCanvas: NSViewRepresentable {
     let mode: WaveformMode
     var style: WaveformStyle = .ravaa
     var playhead: Double? = nil
+    var hover: Double? = nil
     private var _theme = SwiftUI.Environment(\.theme)
     private var _reduce = SwiftUI.Environment(\.accessibilityReduceMotion)
     private var _app = SwiftUI.EnvironmentObject<AppState>()
@@ -59,7 +60,7 @@ struct WaveformCanvas: NSViewRepresentable {
     func makeNSView(context: Context) -> SignalView { SignalView() }
     func updateNSView(_ view: SignalView, context: Context) {
         view.update(WaveformDrawing(signal: signal, style: style, mode: mode,
-                                    dark: _theme.wrappedValue.isDark, playhead: playhead),
+                                    dark: _theme.wrappedValue.isDark, playhead: playhead, hover: hover),
                     reduced: _reduce.wrappedValue || _app.wrappedValue.reduceMotion)
     }
     static func dismantleNSView(_ view: SignalView, coordinator: ()) { view.stop() }

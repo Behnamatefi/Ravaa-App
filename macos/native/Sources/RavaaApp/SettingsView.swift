@@ -21,15 +21,15 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(app.t("settings.\(app.settingsSection.rawValue)"))
-                            .font(app.font(20, .semibold)).foregroundStyle(theme.text).padding(.bottom, 5).accessibilityAddTraits(.isHeader)
+                            .font(app.font(25, .bold)).foregroundStyle(theme.text).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                         Text(app.t("settings.desc.\(app.settingsSection.rawValue)"))
                             .font(app.font(13.5)).foregroundStyle(theme.text2).fixedSize(horizontal: false, vertical: true).padding(.bottom, 22)
                         sectionContent
                     }
                     .frame(maxWidth: 640, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 28)
-                    .padding(.top, 24)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 28)
                     .padding(.bottom, 48)
                 }
                 .id(app.settingsSection)
@@ -60,7 +60,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(SettingsSection.allCases.filter { $0 != .recording && $0 != .subtitles }) { s in
                 let selected = app.settingsSection == s
-                if [.transcription, .performance, .diagnostics].contains(s) { Hairline().padding(.horizontal, 8).padding(.vertical, 7) }
+                if let heading = groupTitle(s) {
+                    Text(heading).font(app.font(11, .semibold)).foregroundStyle(theme.text3)
+                        .padding(.horizontal, 12).padding(.top, s == .general ? 0 : 14).padding(.bottom, 4)
+                }
                 Button { app.settingsSection = s } label: {
                     HStack(spacing: 9) {
                         CarbonIcon(name: s.icon, size: 15, weight: selected ? .semibold : .regular).foregroundStyle(selected ? theme.accentText : theme.text2)
@@ -68,7 +71,7 @@ struct SettingsView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .frame(height: 38)
+                    .frame(height: 36)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? theme.accentSoft : hovered.wrappedValue == s ? theme.hover : .clear))
                     .contentShape(Rectangle())
                 }
@@ -80,10 +83,20 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 14)
-        .frame(width: 204)
+        .frame(width: 220)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(theme.panel)
         .overlay(alignment: .trailing) { Rectangle().fill(theme.hairline).frame(width: 1) }
+    }
+
+    private func groupTitle(_ section: SettingsSection) -> String? {
+        switch section {
+        case .general: return "APP"
+        case .transcription: return "WORKSPACE"
+        case .performance: return "SYSTEM"
+        case .diagnostics: return "SUPPORT"
+        default: return nil
+        }
     }
 
     @ViewBuilder private var sectionContent: some View {
@@ -96,8 +109,24 @@ struct SettingsView: View {
             recordingSection
         case .languages: languagesSection
         case .editor:
+            if app.screen == .studio, let project = app.selectedProject {
+                Button {
+                    app.studioTab = .subtitles
+                    app.showSettings = false
+                } label: {
+                    HStack {
+                        Image(systemName: "captions.bubble")
+                        Text("Edit subtitles")
+                        Spacer()
+                        Text(project.name).lineLimit(1).foregroundStyle(theme.text2)
+                        Image(systemName: "chevron.right")
+                    }
+                }
+                .buttonStyle(CarbonButtonStyle(variant: .secondary, fullWidth: true))
+                .padding(.bottom, 20)
+            }
             editorSection
-            sectionHeading("Subtitles")
+            sectionHeading("Subtitle defaults")
             subtitlesSection
         case .subtitles: subtitlesSection
         case .performance: performanceSection
@@ -118,18 +147,18 @@ struct SettingsView: View {
     // MARK: General
 
     private var generalSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let start = app.settings.startScreen ?? AppState.legacyStartScreen ?? "last"
+        return VStack(alignment: .leading, spacing: 12) {
             AppearanceChoices().padding(.bottom, 12)
             SettingsCard {
                 HStack {
                     Text(app.t("settings.startScreen")).font(app.font(13, .medium)).foregroundStyle(theme.text)
                     Spacer()
                     Picker(app.t("settings.startScreen"), selection: Binding(get: {
-                        app.settings.startScreen ?? AppState.legacyStartScreen ?? "last"
+                        start == "media" ? "live" : start
                     }, set: { value in app.applySettings { $0.startScreen = value.isEmpty ? "last" : value } })) {
                         Text(app.t("settings.lastWorkspace")).tag("last")
                         Text(app.t("nav.live")).tag("live")
-                        Text(app.t("nav.media")).tag("media")
                         Text(app.t("nav.library")).tag("library")
                         Text(app.t("settings.languages")).tag("models")
                     }

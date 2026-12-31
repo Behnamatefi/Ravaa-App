@@ -32,6 +32,7 @@ struct WaveformDrawing: Equatable {
     var mode: WaveformMode = .standby
     var dark = false
     var playhead: Double? = nil
+    var hover: Double? = nil
 
     /// A time window of four seconds leaves room in the 512-bin live ring for
     /// interpolation and late delivery. No motion is generated without new PCM.
@@ -131,13 +132,16 @@ struct WaveformDrawing: Equatable {
         // keeping every timing coordinate, cap radius and measured amplitude.
         let steps = 32
         let remaining = CGMutablePath()
+        let preview = CGMutablePath()
+        let hoverX = hover.map { rect.minX + $0 * rect.width }
         var paths = [CGMutablePath?](repeating: nil, count: steps + 1)
         func bar(_ x: CGFloat, _ value: Double, _ opacity: Double) {
             let radius = max(0, snap(half * value - weight / 2))
             guard radius >= pixel, opacity > 0 else { return }
             if let cursor, x >= cursor {
-                remaining.move(to: CGPoint(x: x, y: mid - radius))
-                remaining.addLine(to: CGPoint(x: x, y: mid + radius))
+                let path = x < (hoverX ?? cursor) ? preview : remaining
+                path.move(to: CGPoint(x: x, y: mid - radius))
+                path.addLine(to: CGPoint(x: x, y: mid + radius))
                 return
             }
             let bucket = max(1, min(steps, Int((Double(steps) * opacity).rounded())))
@@ -173,6 +177,11 @@ struct WaveformDrawing: Equatable {
             case .ravaa:
                 bar(x, top, edge)
             }
+        }
+        if !preview.isEmpty {
+            ctx.setStrokeColor(blue(0.32))
+            ctx.addPath(preview)
+            ctx.strokePath()
         }
         if !remaining.isEmpty {
             ctx.setStrokeColor(CGColor(gray: dark ? 1 : 0, alpha: dark ? 0.23 : 0.25))

@@ -20,8 +20,8 @@ struct MediaView: View {
     var body: some View {
         VStack(spacing: 0) {
             let selectedJob = app.jobs.first(where: { $0.id == app.selectedJobID })
-            ScreenTopBar(title: selectedJob?.customTitle ?? selectedJob?.name ?? app.t("media.title")) {
-                if !app.jobs.isEmpty {
+            if let job = selectedJob ?? app.jobs.last {
+                ScreenTopBar(title: job.customTitle ?? job.name) {
                     if finishedCount > 0 {
                         Button(app.t("media.clearDone")) { clearFinished() }
                             .buttonStyle(CarbonButtonStyle(variant: .ghost, compact: true))
@@ -31,13 +31,13 @@ struct MediaView: View {
                     }
                     .buttonStyle(CarbonButtonStyle(variant: .primary, compact: true))
                 }
-            }
-            if let job = app.jobs.first(where: { $0.id == app.selectedJobID }) ?? app.jobs.last {
                 JobCard(job: job).frame(maxWidth: .infinity, maxHeight: .infinity).id(job.id)
                     .onChange(of: job.status) { _, status in
                         if status == .done && app.screen == .media { app.openJobTranscript(job.id) }
                     }
-            } else { emptyQueue }
+            } else {
+                LiveView().onAppear { app.go(.live) }
+            }
         }
         .background(theme.content)
         .overlay {
@@ -57,29 +57,8 @@ struct MediaView: View {
     }
 
     private func clearFinished() {
-        app.jobs.removeAll { $0.status == .done || $0.status == .failed || $0.status == .cancelled }
-        if !app.jobs.contains(where: { $0.id == app.selectedJobID }) { app.selectedJobID = app.jobs.last?.id }
-    }
-
-    // MARK: Empty
-
-    private var emptyQueue: some View {
-        EmptyWorkspace(art: .mediaImport, title: app.t("media.dropTitle"), detail: app.t("media.noMediaBody")) {
-            VStack(spacing: 17) {
-                SpeechControls()
-                Button { app.importPanel() } label: {
-                    HStack(spacing: 7) {
-                        CarbonIcon(name: "folder", size: 14)
-                        Text(app.t("media.choose")).font(app.font(14, .semibold))
-                    }
-                    .padding(.horizontal, 8).frame(minHeight: 22)
-                }
-                .buttonStyle(CarbonButtonStyle(variant: .primary))
-                .help(app.t("media.formats"))
-                Text(app.t("media.formats")).font(app.font(12)).foregroundStyle(theme.text3)
-                    .multilineTextAlignment(.center).frame(maxWidth: 420)
-                    .environment(\.layoutDirection, .leftToRight)
-            }
+        for job in app.jobs where job.status == .done || job.status == .failed || job.status == .cancelled {
+            app.removeJob(job.id)
         }
     }
 

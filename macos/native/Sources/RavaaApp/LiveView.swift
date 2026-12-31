@@ -38,7 +38,7 @@ struct LiveView: View {
                             if let error = app.liveStorageError { notice(error) }
                             readingArea
                             if status == .completed {
-                                completion(width: geo.size.width, height: geo.size.height)
+                                completion(width: geo.size.width)
                             } else {
                                 transport(height: geo.size.height)
                             }
@@ -99,7 +99,7 @@ struct LiveView: View {
                 }.font(app.font(16, .semibold))
                 Text("Drop audio or video files here").font(app.font(14)).foregroundStyle(theme.text3)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            SpeechControls(live: true).padding(4)
+            SpeechControls().padding(4)
                 .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
                 .padding(.bottom, 28)
         }.overlay {
@@ -251,17 +251,13 @@ struct LiveView: View {
         .frame(maxWidth: .infinity).background(theme.panel)
     }
 
-    private func completion(width: CGFloat, height: CGFloat) -> some View {
+    private func completion(width: CGFloat) -> some View {
         let compact = width < 880
         return VStack(spacing: 0) {
             Hairline()
             VStack(spacing: 12) {
                 StudioTimeline(app.playback)
                 HStack(spacing: compact ? 7 : 12) {
-                    if saved && width >= 820 && height >= 630 {
-                        InkIllustration(.takeSaved, width: width > 980 ? 154 : 122)
-                            .frame(width: width > 980 ? 154 : 122)
-                    }
                     HStack(spacing: 7) {
                         if app.liveSaving { ProgressView().controlSize(.small) }
                         else if saved { CarbonIcon(name: "checkmark.circle.fill", size: 15).foregroundStyle(theme.green) }

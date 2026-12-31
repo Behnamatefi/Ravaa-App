@@ -10,6 +10,7 @@ struct StudioTimeline: View {
     private var _player: SwiftUI.ObservedObject<StudioPlayback>
     private var player: StudioPlayback { _player.wrappedValue }
     private var _drag = SwiftUI.State<Double?>(initialValue: nil)
+    @State private var hover: Double?
 
     init(_ playback: StudioPlayback) {
         _player = SwiftUI.ObservedObject(wrappedValue: playback)
@@ -82,8 +83,15 @@ struct StudioTimeline: View {
             }
             Text(stamp(progress * player.duration)).foregroundStyle(theme.text)
             GeometryReader { geo in
-                WaveformCanvas(signal: player.overview, mode: .completed, style: app.waveformStyle, playhead: progress)
+                WaveformCanvas(signal: player.overview, mode: .completed, style: app.waveformStyle, playhead: progress,
+                               hover: player.playing || _drag.wrappedValue != nil ? nil : hover)
                     .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let point): hover = min(1, max(0, point.x / max(1, geo.size.width)))
+                        case .ended: hover = nil
+                        }
+                    }
                     .gesture(DragGesture(minimumDistance: 0).onChanged { event in
                         _drag.wrappedValue = min(1, max(0, event.location.x / max(1, geo.size.width)))
                     }.onEnded { event in

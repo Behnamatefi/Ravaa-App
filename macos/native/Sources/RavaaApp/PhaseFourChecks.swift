@@ -39,14 +39,6 @@ final class PhaseFourChecks {
             }
             try qa.check(AudioDecoder.bundledReaderAvailable, "The app resolves its nested reader")
             try qa.check(try app.projectStore.all().isEmpty, "Fresh library")
-            for art in Ink.allCases {
-                for scheme in [ColorScheme.light, .dark] {
-                    let one = art.image(scheme: scheme, scale: 1)
-                    let two = art.image(scheme: scheme, scale: 2)
-                    try qa.check(one?.width == 360 && one?.height == 200 && two?.width == 720 && two?.height == 400,
-                                 "\(art.rawValue) at 1x and 2x in \(scheme)")
-                }
-            }
             try qa.check(LegalTexts.items.allSatisfy { LegalTexts.text($0.file).count > 300 }, "All bundled licence texts are readable")
             app.applySettings { $0.uiLanguage = .en; $0.theme = .light }
             await qa.size()

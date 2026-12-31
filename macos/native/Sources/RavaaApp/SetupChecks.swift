@@ -78,8 +78,8 @@ extension SnapshotRunner {
                     try check(app.screen == .live, "Back to capture")
                     app.navigate(back: false)
                     try check(app.screen == .media && app.selectedJobID == job.id, "Forward to selected job")
-                    app.jobs = []
-                    app.go(.live)
+                    app.removeJob(job.id)
+                    try check(app.screen == .live && app.jobs.isEmpty, "Removing the last job returns to Transcribe")
                 }
                 try await qa.speakerEditing()
                 passed += qa.checks
@@ -93,13 +93,13 @@ extension SnapshotRunner {
                 try await qa.snap("studio-dark", after: 450)
                 app.go(.settings)
                 try check(app.showSettings && app.screen == .studio, "Settings modal preserves editor")
-                await captureAux(to: out, name: "settings-dark")
+                await capture(to: out, name: "settings-dark")
                 app.applySettings { $0.theme = .light }
-                await captureAux(to: out, name: "settings-light")
+                await capture(to: out, name: "settings-light")
                 app.showSettings = false
                 await sleep(350)
                 app.showSearch = true
-                await captureAux(to: out, name: "search-light")
+                await capture(to: out, name: "search-light")
                 app.showSearch = false
                 await sleep(350)
                 app.go(.library)
@@ -161,11 +161,11 @@ extension SnapshotRunner {
                 app.applySettings { $0.disabledLanguages = ["fa"] }
                 try check(!app.languageChoices().contains { $0.id == "fa" }, "Disabled language hidden")
                 app.applySettings { $0.disabledLanguages = [] }
-                await captureAux(to: out, name: "settings-models")
+                await capture(to: out, name: "settings-models")
                 app.go(.settings)
                 for section in [SettingsSection.transcription, .recording, .subtitles, .storage] {
                     app.settingsSection = section
-                    await captureAux(to: out, name: "settings-" + section.rawValue)
+                    await capture(to: out, name: "settings-" + section.rawValue)
                 }
             case "setup-reopen":
                 try check(app.workspaceReady && !app.updatesEnabled && app.projects.count == 1, "Offline reopen and explicit off")
