@@ -40,7 +40,6 @@ struct LibraryView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                if !list.isEmpty { footer }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
         }
@@ -122,25 +121,27 @@ struct LibraryView: View {
 
     @ViewBuilder private func topBar(width: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if width >= 900 {
+            if width >= 1020 {
                 // Wide: title, segmented filter, adaptive search, layout toggle, labelled import.
                 HStack(spacing: 8) {
                     topTitle
                     Spacer(minLength: 8)
                     filterSegmented
                     CarbonSearchField(placeholder: app.t("common.search"), text: _app.projectedValue.libraryQuery, width: min(230, max(150, width - 650)))
+                    sortMenu
                     layoutToggle
                     importButton(compact: false)
                 }
                 .padding(.horizontal, 20)
                 .frame(height: 52)
-            } else if width >= 740 {
+            } else if width >= 820 {
                 // Medium: compact filter menu frees room for the search field.
                 HStack(spacing: 8) {
                     topTitle
                     Spacer(minLength: 8)
                     filterMenu
                     CarbonSearchField(placeholder: app.t("common.search"), text: _app.projectedValue.libraryQuery, width: min(220, max(130, width - 490)))
+                    sortMenu
                     layoutToggle
                     importButton(compact: false)
                 }
@@ -152,7 +153,8 @@ struct LibraryView: View {
                     HStack(spacing: 8) {
                         topTitle
                         Spacer(minLength: 8)
-                        layoutToggle
+                        sortMenu
+                    layoutToggle
                         importButton(compact: true)
                     }
                     HStack(spacing: 8) {
@@ -238,30 +240,14 @@ struct LibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var footer: some View {
-        VStack(spacing: 0) {
-            Hairline()
-            HStack(spacing: 8) {
-                Text(app.t("library.count", ["n": app.num(list.count)])).font(app.font(12)).foregroundStyle(theme.text3).lineLimit(1)
-                Spacer(minLength: 8)
-                Menu {
-                    ForEach(LibrarySort.allCases, id: \.self) { s in
-                        Button { app.librarySort = s } label: { Text("\(sortTitle(s))\(app.librarySort == s ? " ✓" : "")") }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(app.tOr("library.sort", "Sort by", "مرتب‌سازی بر اساس")).foregroundStyle(theme.text3)
-                        Text(sortTitle(app.librarySort)).foregroundStyle(theme.text2)
-                        CarbonIcon(name: "chevron.down", size: 9).foregroundStyle(theme.text3)
-                    }
-                    .font(app.font(12))
+    private var sortMenu: some View {
+        InputMenu(icon: "arrow.up.arrow.down", label: app.t("library.sortBy"), value: sortTitle(app.librarySort), limit: 100) {
+            ForEach(LibrarySort.allCases, id: \.self) { sort in
+                Button { app.librarySort = sort } label: {
+                    Text(sortTitle(sort) + (app.librarySort == sort ? " ✓" : ""))
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .accessibilityLabel(app.tOr("library.sort", "Sort by", "مرتب‌سازی بر اساس"))
             }
-            .padding(.horizontal, 24).frame(height: 34)
         }
-        .background(theme.sidebar.opacity(0.4))
     }
 
     private func sortTitle(_ s: LibrarySort) -> String {
@@ -340,8 +326,7 @@ private struct ProjectListRow: View {
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(isSel ? theme.accent.opacity(0.25) : (hover ? theme.hairline : Color.clear), lineWidth: 1))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture(count: 2) { app.openProject(project.id) }
-        .onTapGesture(count: 1) { app.selectedProjectID = project.id }
+        .onTapGesture { app.openProject(project.id) }
         .accessibilityAddTraits(isSel ? .isSelected : [])
         .accessibilityAction { app.openProject(project.id) }
         .contextMenu { ProjectActions(project: project) }
@@ -447,8 +432,7 @@ private struct ProjectGridCell: View {
         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(isSel ? theme.accentSoft : (hover ? theme.panel : theme.raised)))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(isSel ? theme.accent.opacity(0.35) : (hover ? theme.hairlineStrong : theme.hairline), lineWidth: 1))
         .onHover { hover = $0 }
-        .onTapGesture(count: 2) { app.openProject(project.id) }
-        .onTapGesture(count: 1) { app.selectedProjectID = project.id }
+        .onTapGesture { app.openProject(project.id) }
         .accessibilityAddTraits(isSel ? .isSelected : [])
         .accessibilityAction { app.openProject(project.id) }
         .contextMenu { ProjectActions(project: project) }

@@ -104,7 +104,7 @@ In a [recorded Apple M3 comparison](docs/BENCHMARKS.md), the median time to reco
 
 ## Credits and license
 
-Developed by **AmirMohammad Fallah** · [a.m.fallah@aol.com](mailto:a.m.fallah@aol.com)
+Developed by **Behnam Atefi**
 
 Built with [TinyASR](https://github.com/dkaraush/tinyasr), [Telegram’s models](https://huggingface.co/TelegramMessenger/TinyASR), [Silero VAD](https://github.com/snakers4/silero-vad), [FFmpeg](https://ffmpeg.org/), [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm), [React](https://github.com/facebook/react) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn).
 

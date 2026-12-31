@@ -126,7 +126,7 @@ extension PhaseFourChecks {
         try check(player.status == .none && player.projectID == nil, "Changing projects cancels long audio preparation")
     }
 
-    private func speakerEditing() async throws {
+    func speakerEditing() async throws {
         let words = [AsrWord(text: "Host", start: 0, end: 1), AsrWord(text: "API", start: 1, end: 2),
                      AsrWord(text: "بله", start: 2, end: 3)]
         var project = Project(name: "Speaker edits", kind: .audio, sourceName: "", duration: 3, segments: segmentsFromWords(words))
@@ -142,18 +142,22 @@ extension PhaseFourChecks {
         app.openProject(project.id)
         app.inspectorVisible = true
         let ids = project.segments.map(\.id)
-        app.selectSegment(ids[0], toggle: false)
-        await SnapshotRunner.sleep(250)
-        app.renameSpeaker(1, to: "Host")
+        app.clearSegmentSelection()
+        try await snap("speaker-general", after: 550)
+        app.renameSpeaker("Person 1", to: "Host")
         try await snap("studio-speaker-rename")
         try check(app.selectedProject?.segments.compactMap(\.speaker) == ["Host", "Person 2", "Host"] &&
                   app.selectedProject?.segments.map(\.text) == project.segments.map(\.text), "Rename all linked turns only")
         app.undoTranscript()
         await SnapshotRunner.sleep(120)
         try check(app.selectedProject?.segments == project.segments, "Undo project-wide rename")
+        app.selectSegment(ids[0], toggle: false)
         app.selectSegment(ids[1], toggle: true)
         app.setSpeaker(ids[0], speaker: "Guest")
         try check(app.selectedProject?.segments.compactMap(\.speaker) == ["Guest", "Guest", "Person 1"], "Reassign only selected turns")
+        app.clearSegmentSelection()
+        app.renameSpeaker("Guest", to: "Visitor")
+        try check(app.selectedProject?.segments.compactMap(\.speaker) == ["Visitor", "Visitor", "Person 1"], "Rename manual labels without selection")
     }
 
     private func hourPlayback() async throws {

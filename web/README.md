@@ -23,4 +23,4 @@ Extract all three matching archives into one empty folder. They include the brow
 
 ## Credits
 
-Developed by AmirMohammad Fallah, [a.m.fallah@aol.com](mailto:a.m.fallah@aol.com). Ravaa is distributed under [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) and [dependency and redistribution notes](docs/licensing.md).
+Developed by Behnam Atefi. Ravaa is distributed under [GPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) and [dependency and redistribution notes](docs/licensing.md).

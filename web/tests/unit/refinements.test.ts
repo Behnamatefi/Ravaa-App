@@ -12,33 +12,28 @@ const read = (rel: string): string => readFileSync(join(root, rel), 'utf8');
 const fa = persianDictionary();
 
 describe('developer attribution', () => {
-  const NAME = 'AmirMohammad Fallah';
-  const EMAIL = 'a.m.fallah@aol.com';
+  const NAME = 'Behnam Atefi';
 
   it('is recorded in package metadata', () => {
     const pkg = JSON.parse(read('package.json')) as { author?: string; description: string };
-    expect(pkg.author).toBe(`${NAME} <${EMAIL}>`);
+    expect(pkg.author).toBe(NAME);
     expect(pkg.description).not.toMatch(/[—–]/);
-    expect(read('index.html')).toContain('<meta name="author" content="AmirMohammad Fallah" />');
+    expect(read('index.html')).toContain('<meta name="author" content="Behnam Atefi" />');
     expect(JSON.parse(read('public/manifest.webmanifest')).description).not.toMatch(/[—–]/);
   });
 
-  it('is shown discreetly in Settings → About with a clickable mailto link', () => {
+  it('is shown in Settings → About', () => {
     const settings = read('src/pages/Settings.tsx');
     expect(settings).toContain("{t('Developer')}");
     expect(settings).toContain(NAME);
-    expect(settings).toContain(`href="mailto:${EMAIL}"`);
     // The credit lives in Settings → About, not in the sidebar or page headers.
-    expect(read('src/App.tsx')).not.toContain(EMAIL);
     expect(read('src/App.tsx')).not.toContain(NAME);
-    expect(settings).not.toContain(`mailto:${EMAIL}`.repeat(2));
   });
 
   it('is present in the README, NOTICE and the shipped legal notice copy', () => {
     for (const file of ['README.md', 'NOTICE', 'public/legal/NOTICE.txt']) {
       const text = read(file);
       expect(text, file).toContain(NAME);
-      expect(text, file).toContain(EMAIL);
     }
     expect(read('NOTICE')).toBe(read('public/legal/NOTICE.txt'));
   });

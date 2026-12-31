@@ -832,19 +832,22 @@ final class AppState: ObservableObject {
     func resetAutoCues() {
         updateSelectedProject(debounce: false, undoKey: "resetCues-\(UUID().uuidString)", actionName: t("studio.resetAuto")) { p in p.cues = nil }
     }
-    func renameSpeaker(_ id: Int, to name: String) {
+    func renameSpeaker(_ original: String, to name: String) {
         let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !label.isEmpty else { return }
-        updateSelectedProject(debounce: false, undoKey: "rename-\(id)", actionName: "Rename Speaker") { p in
-            guard var state = p.speakers, state.aliases[id] != nil else { return }
-            state.aliases[id] = label
-            for i in p.segments.indices {
-                let marks = state.marks(for: p.segments[i])
-                if let first = marks.first, first.automatic == id, first.manual == nil {
-                    p.segments[i].speaker = label
+        guard !label.isEmpty, original != label else { return }
+        updateSelectedProject(debounce: false, undoKey: "rename-\(UUID())", actionName: "Rename Speaker") { p in
+            if var state = p.speakers {
+                for id in state.aliases.keys where state.aliases[id] == original {
+                    state.aliases[id] = label
                 }
+                for i in state.words.indices where state.words[i].manual == original {
+                    state.words[i].manual = label
+                }
+                p.speakers = state
             }
-            p.speakers = state
+            for i in p.segments.indices where p.segments[i].speaker == original {
+                p.segments[i].speaker = label
+            }
         }
     }
 

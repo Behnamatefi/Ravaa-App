@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "description": "Ravaa 2.0 (Graphite): a local speech-to-text studio that runs Telegram's TinyASR WebAssembly engine in the browser.",
-  "author": "AmirMohammad Fallah <a.m.fallah@aol.com>",
+  "author": "Behnam Atefi",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "engines": {

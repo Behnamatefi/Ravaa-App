@@ -440,7 +440,7 @@ struct AboutContent: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.t("settings.developer")).font(app.font(11, .semibold)).foregroundStyle(theme.text3)
                     Text(AppInfo.developer).font(app.font(14, .semibold)).foregroundStyle(theme.text)
-                    Text("\(app.t("settings.role")) · \(AppInfo.developerEmail)").font(app.font(12)).foregroundStyle(theme.text2).textSelection(.enabled)
+                    Text(app.t("settings.role")).font(app.font(12)).foregroundStyle(theme.text2).textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

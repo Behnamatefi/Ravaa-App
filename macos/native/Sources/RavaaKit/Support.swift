@@ -9,8 +9,7 @@ public enum AppInfo {
     public static let build = "1"
     public static let bundleIdentifier = Bundle.main.bundleIdentifier ?? "com.ravaa.mac"
     public static var isReviewBundle: Bool { bundleIdentifier == "com.ravaa.mac.review41" }
-    public static let developer = "AmirMohammad Fallah"
-    public static let developerEmail = "a.m.fallah@aol.com"
+    public static let developer = "Behnam Atefi"
     public static let minimumSystem = "macOS 14.0"
     public static let upstreamRepo = "https://github.com/dkaraush/tinyasr"
     public static let upstreamRevision = "39021c5372df3d311c9968583c60331e03ab097b"

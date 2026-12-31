@@ -11,8 +11,7 @@ import { expect, openApp, test } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-const DEVELOPER = 'AmirMohammad Fallah';
-const EMAIL = 'a.m.fallah@aol.com';
+const DEVELOPER = 'Behnam Atefi';
 const HF = 'https://huggingface.co';
 const REPO_PATH = '/api/models/TelegramMessenger/TinyASR';
 
@@ -43,18 +42,14 @@ test('developer credit is discreet in Settings → About; promotional privacy ba
   await expect(meta).toContainText(/v?2\.0\.0/);
   // The developer credit is not repeated in the sidebar or page headers.
   await expect(page.locator('aside.sidebar')).not.toContainText(DEVELOPER);
-  await expect(page.locator('aside.sidebar')).not.toContainText(EMAIL);
 
-  // Settings → About carries the credit with a clickable mailto link.
+  // Settings → About carries the credit.
   await openApp(page, '/settings?s=about');
   await expect(page.locator('main h1')).toHaveText('Settings');
   const about = page.locator('section[aria-labelledby="set-about"]');
   await expect(about).toBeVisible();
   await expect(about).toContainText('Developer');
   await expect(about).toContainText(DEVELOPER);
-  const mail = about.locator(`a[href="mailto:${EMAIL}"]`);
-  await expect(mail).toBeVisible();
-  await expect(mail).toHaveText(EMAIL);
   // Upstream attribution stays intact next to it.
   await expect(about).toContainText('TinyASR');
   await expect(about).toContainText('dkaraush/tinyasr');

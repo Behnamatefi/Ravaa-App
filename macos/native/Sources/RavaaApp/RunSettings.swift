@@ -3,15 +3,23 @@ import RavaaKit
 
 struct SpeakerRename: View {
     @EnvironmentObject var app: AppState
-    let id: Int
     let name: String
     @State private var draft = ""
 
+    private func save() {
+        let label = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty else { draft = name; return }
+        app.renameSpeaker(name, to: label)
+    }
+
     var body: some View {
-        TextField("Rename speaker throughout project", text: $draft)
-            .onChange(of: name, initial: true) { _, value in draft = value }
-            .onSubmit { app.renameSpeaker(id, to: draft) }
-        Text("Return renames this speaker throughout the project.").font(.caption)
+        HStack {
+            TextField("Speaker name", text: $draft)
+                .accessibilityLabel("Rename \(name) throughout the transcript")
+                .onChange(of: name, initial: true) { _, value in draft = value }
+                .onSubmit(save)
+            Button("Apply", action: save).disabled(draft == name || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
     }
 }
 

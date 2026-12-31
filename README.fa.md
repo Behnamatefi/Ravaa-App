@@ -118,7 +118,7 @@ npm run preview --prefix web
 
 ## سازنده و مجوز
 
-**AmirMohammad Fallah**، توسعه‌دهندهٔ روا · [a.m.fallah@aol.com](mailto:a.m.fallah@aol.com)
+**Behnam Atefi**، توسعه‌دهندهٔ روا
 
 این برنامه با استفاده از [TinyASR](https://github.com/dkaraush/tinyasr)، [مدل‌های تلگرام](https://huggingface.co/TelegramMessenger/TinyASR)، [Silero VAD](https://github.com/snakers4/silero-vad)، [FFmpeg](https://ffmpeg.org/)، [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm)، [React](https://github.com/facebook/react) و قلم [وزیرمتن](https://github.com/rastikerdar/vazirmatn) ساخته شده است.
 

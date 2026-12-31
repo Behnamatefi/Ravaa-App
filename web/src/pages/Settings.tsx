@@ -817,10 +817,7 @@ function AboutSection() {
         <div className="kv">
           <dt>{t('Developer')}</dt>
           <dd>
-            AmirMohammad Fallah ·{' '}
-            <a href="mailto:a.m.fallah@aol.com" className="underline">
-              a.m.fallah@aol.com
-            </a>
+            Behnam Atefi
           </dd>
         </div>
         <div className="kv">

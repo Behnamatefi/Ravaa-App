@@ -73,7 +73,7 @@ struct StudioView: View {
                         if wide && !app.focusMode && app.inspectorVisible {
                             InspectorView(project: project)
                                 .frame(width: 300)
-                                .transition(.move(edge: .trailing))
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                 } else {
@@ -200,7 +200,9 @@ struct StudioView: View {
     private func inspectorButton(_ project: Project, narrow: Bool) -> some View {
         let title = app.t("studio.inspector")
         return Button {
-            if narrow { inspectorPopover.toggle() } else { app.inspectorVisible.toggle() }
+            if narrow { inspectorPopover.toggle() }
+            else if app.reduceMotion { app.inspectorVisible.toggle() }
+            else { withAnimation(.easeInOut(duration: 0.18)) { app.inspectorVisible.toggle() } }
         } label: { CarbonIcon(name: "sidebar.trailing", size: 14) }
         .buttonStyle(CarbonIconButtonStyle(prominent: narrow ? inspectorPopover : app.inspectorVisible))
         .help(title).accessibilityLabel(title)
@@ -744,6 +746,13 @@ struct InspectorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                let names = Set(project.segments.compactMap(\.speaker)).union(project.speakers?.aliases.values.map { $0 } ?? [])
+                if !names.isEmpty {
+                    sectionTitle("Speakers · Entire transcript")
+                    ForEach(names.filter { !$0.isEmpty }.sorted(), id: \.self) { name in
+                        SpeakerRename(name: name)
+                    }
+                }
                 if selectedSegment != nil { segmentSection }
                 if project.duration > 0 { RunSettings(project: project).id(project.id) }
                 cueSettingsSection
@@ -796,11 +805,7 @@ struct InspectorView: View {
                 .padding(.horizontal, 10).frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 7).fill(theme.raised))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(theme.hairline, lineWidth: 1))
-                Text("Assign to selected turns (\(app.selectedSegmentIDs.count))")
-                if let mark = project.speakers?.marks(for: seg).first, let id = mark.automatic, mark.manual == nil {
-                    SpeakerRename(id: id, name: project.speakers?.aliases[id] ?? "").id(id)
-                }
-                Text(app.t("studio.speakersNote")).font(app.font(11)).foregroundStyle(theme.text3).fixedSize(horizontal: false, vertical: true)
+                Text("Selected turns only (\(app.selectedSegmentIDs.count))")
                 HStack(spacing: 6) {
                     Button(app.t("studio.split")) { app.splitSegment(seg.id) }.buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true)).frame(maxWidth: .infinity).disabled(cleanWords(seg.words).count < 2).help(app.t("studio.splitHelp"))
                     Button(app.t("studio.merge")) { app.mergeWithNext(seg.id) }.buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true)).frame(maxWidth: .infinity).disabled(project.segments.last?.id == seg.id)

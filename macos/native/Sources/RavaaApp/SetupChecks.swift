@@ -24,6 +24,16 @@ extension SnapshotRunner {
             try await wait("Verified local state") { !app.modelsProvisioning }
             let file = URL(fileURLWithPath: fixture)
             switch mode {
+            case "setup-speakers":
+                try check(app.workspaceReady && app.projects.isEmpty, "Isolated workspace")
+                let qa = PhaseFourChecks(app, out, fixtures: file.deletingLastPathComponent(), media: file)
+                await qa.size()
+                try await qa.speakerEditing()
+                passed += qa.checks
+                app.go(.library)
+                try await qa.snap("library-list", after: 500)
+                app.libraryLayout = .grid
+                try await qa.snap("library-grid", after: 500)
             case "setup-first":
                 try check(!app.workspaceReady && app.setupStep == 0 && app.updatesEnabled, "Welcome with automatic updates")
                 try check(app.starterSelection == Set(Starter.required) && app.verifiedPacks.isEmpty, "Only required models selected")

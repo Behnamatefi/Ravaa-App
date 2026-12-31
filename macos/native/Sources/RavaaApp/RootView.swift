@@ -130,7 +130,7 @@ struct SidebarView: View {
 
     private let groups: [(key: String, screens: [Screen])] = [
         ("nav.create", [.live, .media]),
-        ("nav.organize", [.studio, .library])
+        ("nav.organize", [.library])
     ]
 
 
@@ -286,7 +286,7 @@ struct SidebarRow: View {
     }
 
     var body: some View {
-        let selected = app.screen == screen || (screen == .settings && app.screen == .models)
+        let selected = app.screen == screen || (screen == .library && app.screen == .studio) || (screen == .settings && app.screen == .models)
         Button { app.go(screen) } label: {
             HStack(spacing: collapsed ? 0 : 9) {
                 if collapsed {

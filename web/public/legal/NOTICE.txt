@@ -2,8 +2,8 @@ Ravaa: NOTICE and third-party attribution
 ================================================
 
 Ravaa
-  Developer: AmirMohammad Fallah <a.m.fallah@aol.com>
-  Copyright (C) 2026 original project contributors
+  Developer: Behnam Atefi
+  Copyright (C) 2026 AmirMohammad Fallah and original project contributors
   License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
   Source:  the build archives generated at /source/
            (ravaa-app-2.0.0-source.tar.gz, ravaa-app-2.0.0-runtime-models.tar.gz,

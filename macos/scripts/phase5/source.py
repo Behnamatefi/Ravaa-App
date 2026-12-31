@@ -13,7 +13,7 @@ prefix = 'Ravaa-App-1.0.0-source'
 out = Path('build/phase5') / (prefix + '.tar.gz')
 out.parent.mkdir(parents=True, exist_ok=True)
 build = b"""Ravaa for Mac 1.0.0 - Apple Silicon
-AmirMohammad Fallah <a.m.fallah@aol.com>
+Behnam Atefi
 
 Build on an Apple Silicon Mac with Apple Command Line Tools and Rust/Cargo.
 From this directory run scripts/phase5/package.sh. The result is a local,
