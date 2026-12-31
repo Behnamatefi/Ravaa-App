@@ -754,9 +754,12 @@ struct InspectorView: View {
             .padding(.top, 16)
             .padding(.bottom, 28)
         }
+        .foregroundStyle(theme.text)
+        .background(theme.raised.opacity(0.52), in: RoundedRectangle(cornerRadius: 16))
         .modifier(StudioSurface())
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.hairlineStrong, lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
         .padding(16)
-        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
     }
 
     private var inspectorTitle: some View {
