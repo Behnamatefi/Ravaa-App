@@ -87,9 +87,9 @@ mkdir -p "$ART"
 cp "$RES/RavaaArt/"Ravaa*.png "$ART/"
 (cd "$ART" && test "$(ls -1 | wc -l | tr -d ' ')" = 32 && shasum -a 256 -c "$RES/RavaaArt.sha256" >/dev/null)
 
-# Bundled fonts (Vazirmatn, SIL OFL 1.1)
+# Bundled fonts (Vazirmatn and Inter, SIL OFL 1.1)
 cp "$RES/Fonts/"*.ttf "$APP/Contents/Resources/Fonts/"
-cp "$RES/Fonts/Vazirmatn-OFL.txt" "$APP/Contents/Resources/Fonts/Vazirmatn-OFL.txt"
+cp "$RES/Fonts/"*-OFL.txt "$APP/Contents/Resources/Fonts/"
 
 # Licence and attribution texts
 cp "$RES/legal/"*.txt "$APP/Contents/Resources/legal/"

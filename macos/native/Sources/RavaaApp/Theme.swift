@@ -86,13 +86,13 @@ extension EnvironmentValues {
 
 enum AppFont {
     static func font(for lang: UILanguage, size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        guard lang == .fa else { return .system(size: size, weight: weight) }
+        let family = lang == .fa ? "Vazirmatn" : "Inter"
         let name: String
         switch weight {
-        case .bold, .heavy, .black: name = "Vazirmatn-Bold"
-        case .semibold: name = "Vazirmatn-SemiBold"
-        case .medium: name = "Vazirmatn-Medium"
-        default: name = "Vazirmatn-Regular"
+        case .bold, .heavy, .black: name = family + "-Bold"
+        case .semibold: name = family + "-SemiBold"
+        case .medium: name = family + "-Medium"
+        default: name = family + "-Regular"
         }
         return .custom(name, size: size)
     }

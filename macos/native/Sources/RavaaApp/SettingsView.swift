@@ -28,8 +28,8 @@ struct SettingsView: View {
                     }
                     .frame(maxWidth: 640, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 28)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 24)
                     .padding(.bottom, 48)
                 }
                 .id(app.settingsSection)
@@ -57,18 +57,18 @@ struct SettingsView: View {
     private var hovered = SwiftUI.State<SettingsSection?>(initialValue: nil)
 
     private var sectionList: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(SettingsSection.allCases) { s in
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(SettingsSection.allCases.filter { $0 != .recording && $0 != .subtitles }) { s in
                 let selected = app.settingsSection == s
-                if [.recording, .editor, .performance, .diagnostics].contains(s) { Hairline().padding(.horizontal, 8).padding(.vertical, 7) }
+                if [.transcription, .performance, .diagnostics].contains(s) { Hairline().padding(.horizontal, 8).padding(.vertical, 7) }
                 Button { app.settingsSection = s } label: {
                     HStack(spacing: 9) {
-                        CarbonIcon(name: s.icon, size: 13.5, weight: selected ? .semibold : .regular).foregroundStyle(selected ? theme.accentText : theme.text2)
-                        Text(app.t(s == .editor ? "settings.editorShort" : "settings.\(s.rawValue)")).font(app.font(13, selected ? .semibold : .regular)).foregroundStyle(selected ? theme.accentText : theme.text).lineLimit(1)
+                        CarbonIcon(name: s.icon, size: 15, weight: selected ? .semibold : .regular).foregroundStyle(selected ? theme.accentText : theme.text2)
+                        Text(app.t(s == .editor ? "settings.editorShort" : "settings.\(s.rawValue)")).font(app.font(14, selected ? .semibold : .regular)).foregroundStyle(selected ? theme.accentText : theme.text).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 10)
-                    .frame(height: 32)
+                    .frame(height: 38)
                     .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? theme.accentSoft : hovered.wrappedValue == s ? theme.hover : .clear))
                     .contentShape(Rectangle())
                 }
@@ -80,7 +80,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 14)
-        .frame(width: 180)
+        .frame(width: 204)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(theme.panel)
         .overlay(alignment: .trailing) { Rectangle().fill(theme.hairline).frame(width: 1) }
@@ -90,9 +90,15 @@ struct SettingsView: View {
         switch app.settingsSection {
         case .general: generalSection
         case .recording: recordingSection
-        case .transcription: transcriptionSection
+        case .transcription:
+            transcriptionSection
+            sectionHeading("Recording")
+            recordingSection
         case .languages: languagesSection
-        case .editor: editorSection
+        case .editor:
+            editorSection
+            sectionHeading("Subtitles")
+            subtitlesSection
         case .subtitles: subtitlesSection
         case .performance: performanceSection
         case .storage: storageSection
@@ -100,6 +106,11 @@ struct SettingsView: View {
         case .diagnostics: diagnosticsSection
         case .about: AboutContent(embedded: true)
         }
+    }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title).font(app.font(17, .semibold)).foregroundStyle(theme.text)
+            .padding(.top, 26).padding(.bottom, 12)
     }
 
     private func binding<T>(_ kp: WritableKeyPath<AppSettings, T>) -> Binding<T> { app.binding(kp) }
@@ -206,8 +217,8 @@ struct SettingsView: View {
                         set: { value in app.applySettings { $0.separateSpeakers = value } }))
                     SpeakerCountPicker(count: Binding(get: { app.settings.speakerCount ?? 0 },
                         set: { value in app.applySettings { $0.speakerCount = value } })).disabled(app.settings.separateSpeakers == false)
-                    Divider()
-                    Text("File queue").font(.headline)
+                    Hairline().padding(.vertical, 4)
+                    Text("File queue").font(app.font(14, .semibold))
                     Stepper("Parallel file jobs · \(app.settings.parallelJobs ?? 1)", value: Binding(
                         get: { app.settings.parallelJobs ?? 1 }, set: { value in app.applySettings { $0.parallelJobs = value } }), in: 1...3)
                     Stepper("Retries per file · \(app.settings.fileRetries ?? 0)", value: Binding(

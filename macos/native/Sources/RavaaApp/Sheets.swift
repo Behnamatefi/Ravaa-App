@@ -38,18 +38,21 @@ enum LegalTexts {
         ("media", "FFmpeg 9.1 • local media", "FFmpeg.txt"),
         ("lgpl", "GNU LGPL v2.1", "FFmpeg-LGPL-2.1.txt"),
         ("silero", "Silero VAD (MIT)", "Silero-VAD-MIT.txt"),
-        ("vazir", "Vazirmatn typeface (OFL-1.1)", "Vazirmatn-OFL.txt")
+        ("vazir", "Vazirmatn typeface (OFL-1.1)", "Vazirmatn-OFL.txt"),
+        ("inter", "Inter typeface (OFL-1.1)", "Inter-OFL.txt")
     ]
 
     static func text(_ file: String) -> String {
         let fm = FileManager.default
         var candidates: [URL] = []
         if let r = Bundle.main.resourceURL {
+            candidates.append(r.appendingPathComponent("Fonts/\(file)"))
             candidates.append(r.appendingPathComponent("legal/\(file)"))
             candidates.append(r.appendingPathComponent(file))
         }
         if Bundle.main.bundleURL.pathExtension != "app" {
             let cwd = URL(fileURLWithPath: fm.currentDirectoryPath)
+            candidates.append(cwd.appendingPathComponent("native/Resources/Fonts/\(file)"))
             candidates.append(cwd.appendingPathComponent("native/Resources/legal/\(file)"))
             candidates.append(cwd.appendingPathComponent("Resources/legal/\(file)"))
         }

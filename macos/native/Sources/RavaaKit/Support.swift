@@ -175,7 +175,7 @@ public enum ExportFormat: String, Codable, CaseIterable, Sendable {
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
-    public var schema: Int = 1
+    public var schema: Int = 2
     public var theme: ThemeMode = .system
     public var uiLanguage: UILanguage = .en
     public var disabledLanguages: Set<String>?
@@ -243,6 +243,12 @@ public final class SettingsStore: @unchecked Sendable {
         if let data = try? Data(contentsOf: AppPaths.settingsFile),
            let s = try? JSONDecoder().decode(AppSettings.self, from: data) {
             cached = s
+            if cached.schema < 2 {
+                cached.schema = 2
+                cached.defaultQuality = .accurate
+                cached.recordingQuality = nil
+                saveLocked()
+            }
         } else {
             cached = AppSettings()
         }

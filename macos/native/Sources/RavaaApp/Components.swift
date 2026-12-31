@@ -5,16 +5,17 @@ import AppKit
 // MARK: - Button styles
 
 private struct ControlHover: ViewModifier {
+    var radius: CGFloat = 8
     private var hovered = SwiftUI.State(initialValue: false)
     func body(content: Content) -> some View {
         content
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hovered.wrappedValue ? 0.055 : 0)).allowsHitTesting(false))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.primary.opacity(hovered.wrappedValue ? 0.055 : 0)).allowsHitTesting(false))
             .onHover { hovered.wrappedValue = $0 }
     }
 }
 
 extension View {
-    func carbonHover() -> some View { modifier(ControlHover()) }
+    func carbonHover(radius: CGFloat = 8) -> some View { modifier(ControlHover(radius: radius)) }
 }
 
 struct CarbonButtonStyle: ButtonStyle {
@@ -266,7 +267,7 @@ struct CarbonSegmented<T: Hashable>: View {
                 let opt = options[i]
                 Button { selection = opt.0 } label: {
                     Text(opt.1)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppFont.font(for: .en, size: 12, weight: .medium))
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
                         .foregroundStyle(selection == opt.0 ? theme.accentText : theme.text2)
@@ -359,15 +360,15 @@ struct SettingsToggleRow: View {
     private var app: AppState { _app.wrappedValue }
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(app.font(13, .medium)).foregroundStyle(theme.text)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(app.font(14, .medium)).foregroundStyle(theme.text)
                 if let s = subtitle { Text(s).font(app.font(12)).foregroundStyle(theme.text2).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 12)
             Toggle(title, isOn: _isOn).labelsHidden().toggleStyle(.switch).tint(theme.accent).controlSize(.small)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 }
 

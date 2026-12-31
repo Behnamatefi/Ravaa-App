@@ -99,8 +99,8 @@ struct LiveView: View {
                 }.font(app.font(16, .semibold))
                 Text("Drop audio or video files here").font(app.font(14)).foregroundStyle(theme.text3)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            SpeechControls(live: true).padding(10)
-                .background(theme.panel, in: RoundedRectangle(cornerRadius: 32))
+            SpeechControls(live: true).padding(4)
+                .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
                 .padding(.bottom, 28)
         }.overlay {
             if dropping {

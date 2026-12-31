@@ -271,6 +271,9 @@ struct StudioView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 56)
             }
+            .onChange(of: app.selectedSegmentID) { _, id in
+                if let id { proxy.scrollTo(id, anchor: .center) }
+            }
             .onChange(of: p.segments) { _, rows in
                 if app.playback.projectID == p.id { app.playback.segments = rows }
             }

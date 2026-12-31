@@ -79,7 +79,7 @@ struct MediaJob: Identifiable {
     var pinned: [String: String] = [:]
     var previous: Project?
     var customTitle: String?
-    var quality: QualityMode = .balanced
+    var quality: QualityMode = .accurate
     var autoDetect = true
 }
 
@@ -192,7 +192,7 @@ final class AppState: ObservableObject {
     }
     @Published var liveError: String? = nil
     @Published var liveLanguageOption: String = "fa"
-    @Published var liveQuality: QualityMode = .balanced
+    @Published var liveQuality: QualityMode = .accurate
     @Published var liveSavedProjectID: String? = nil
     @Published var liveDetectedLanguage: String? = nil
     var liveWaveform: WaveformSnapshot {
@@ -335,7 +335,7 @@ final class AppState: ObservableObject {
         screen = lastScreenForUI
         selectedProjectID = uiState.selectedProjectId
         liveQuality = loaded.recordingQuality ?? loaded.defaultQuality
-        liveLanguageOption = loaded.recordingLanguage ?? Catalog.shared.model(loaded.lastModel)?.langs.first?.code ?? "fa"
+        liveLanguageOption = loaded.recordingLanguage ?? mediaLanguage
         applyAppearance()
         refreshProjects()
         refreshModels()

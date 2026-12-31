@@ -73,14 +73,14 @@ struct SpeechControls: View {
             if live {
                 CapturePicker(icon: "mic", title: app.t("settings.inputDevice"),
                     selection: Binding(get: { app.selectedInputUID ?? "" }, set: app.selectInputDevice),
-                    options: [("", app.t("live.inputDefault"))] + app.inputDevices.map { ($0.uid, $0.name) })
+                    options: [("", app.t("live.inputDefault"))] + app.inputDevices.map { ($0.uid, $0.name) }, defaultValue: "")
                 CapturePicker(icon: "globe", title: app.t("settings.spokenLanguage"), selection: language,
-                              options: options.map { ($0.id, $0.label) })
+                              options: options.map { ($0.id, $0.label) }, defaultValue: "auto")
                 CapturePicker(icon: "slider.horizontal.3", title: app.t("live.quality"), selection: quality,
-                              options: QualityMode.allCases.map { ($0, app.qualityName($0)) })
+                              options: QualityMode.allCases.map { ($0, app.qualityName($0)) }, defaultValue: .accurate)
                 CapturePicker<Int>(icon: "person.2", title: "Speaker count", selection: Binding<Int>(
                     get: { app.speakerCount }, set: { app.speakerCount = $0 }),
-                    options: speakerOptions)
+                    options: speakerOptions, defaultValue: 0)
                     .disabled(app.settings.separateSpeakers == false)
             } else {
                 InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"),
@@ -107,24 +107,31 @@ private struct CapturePicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [(Value, String)]
+    let defaultValue: Value
     @Environment(\.theme) private var theme
     @State private var expanded = false
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button { expanded.toggle() } label: {
             HStack(spacing: 8) {
                 Image(systemName: icon).font(.system(size: 17))
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
             }.frame(width: 68, height: 44).foregroundStyle(theme.text)
-                .background(theme.raised, in: Capsule())
-                .overlay(Capsule().strokeBorder(expanded ? theme.accent : theme.hairlineStrong))
-                .contentShape(Capsule())
-        }.buttonStyle(.plain).carbonHover()
+                .background(theme.raised, in: shape)
+                .overlay(shape.strokeBorder(expanded ? theme.accent : theme.hairlineStrong))
+                .overlay(alignment: .topTrailing) {
+                    if selection != defaultValue {
+                        Circle().fill(theme.accent).frame(width: 6, height: 6).padding(6)
+                    }
+                }
+                .contentShape(shape)
+        }.buttonStyle(.plain).carbonHover(radius: 12)
             .help(title + " · " + (options.first { $0.0 == selection }?.1 ?? ""))
             .accessibilityLabel(title).accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
             .popover(isPresented: $expanded, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text2).padding(.leading, 32)
+                    Text(title).font(AppFont.font(for: .en, size: 13, weight: .semibold)).foregroundStyle(theme.text2).padding(.leading, 32)
                     ScrollView {
                         VStack(spacing: 2) {
                             ForEach(options, id: \.0) { option in

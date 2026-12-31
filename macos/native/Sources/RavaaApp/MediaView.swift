@@ -115,13 +115,16 @@ private struct JobCard: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            if job.status != .cancelled { WaveformCanvas(signal: .empty, mode: .standby).frame(width: 350, height: 56) }
+            WaveformCanvas(signal: .empty, mode: .standby)
+                .frame(width: 350, height: 62)
+                .opacity(job.status == .cancelled ? 0.72 : 1)
+                .padding(.bottom, job.status == .cancelled ? 10 : 0)
             Text(job.status == .cancelled ? "Transcription cancelled" : job.status == .transcribing && job.progress < 0.5 ? "Transcribing audio" :
                  job.status == .transcribing && job.parseSpeakers ? "Identifying speakers" : app.t(job.status.key))
-                .font(app.font(26, .bold)).foregroundStyle(theme.text)
+                .font(app.font(job.status == .cancelled ? 34 : 26, .semibold)).foregroundStyle(theme.text)
             statusArea
-            actions
-            if !job.status.isActive { metaRow }
+            actions.font(app.font(17, .semibold))
+            if !job.status.isActive { metaRow.padding(.top, job.status == .cancelled ? 10 : 0) }
         }.frame(maxWidth: 550).padding(24)
         .foregroundStyle(theme.text)
         .contextMenu {
@@ -171,9 +174,9 @@ private struct JobCard: View {
     }
 
     private var containerBadge: some View {
-        Text(job.container).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(theme.text2)
+        Text(job.container).font(app.font(job.status == .cancelled ? 15 : 10.5, .semibold)).foregroundStyle(theme.text2)
             .padding(.horizontal, 5).padding(.vertical, 1.5)
-            .background(RoundedRectangle(cornerRadius: 4).fill(theme.control))
+            .background(RoundedRectangle(cornerRadius: 4).fill(job.status == .cancelled ? Color.clear : theme.control))
     }
 
     private var languageText: String {
@@ -224,7 +227,7 @@ private struct JobCard: View {
                 Text(languageText).lineLimit(1)
             }
         }
-        .font(app.font(12))
+        .font(app.font(job.status == .cancelled ? 15 : 12))
         .foregroundStyle(theme.text2)
     }
 
@@ -262,8 +265,8 @@ private struct JobCard: View {
             }
             .padding(.top, 1)
         case .cancelled:
-            Text("Your original file is unchanged.").font(app.font(14)).foregroundStyle(theme.text2)
-            .padding(.top, 1)
+            Text("Your original file is unchanged.").font(app.font(18, .medium)).foregroundStyle(theme.text2)
+                .padding(.bottom, 12)
         }
     }
 
@@ -284,7 +287,7 @@ private struct JobCard: View {
     }
 
     @ViewBuilder private var actions: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: job.status == .cancelled ? 18 : 6) {
             switch job.status {
             case .queued, .choosing:
                 if job.status == .choosing {
@@ -311,7 +314,21 @@ private struct JobCard: View {
                 }
                 Button { app.removeJob(job.id) } label: { CarbonIcon(name: "xmark", size: 12) }
                     .buttonStyle(CarbonIconButtonStyle(size: 24)).help(app.t("media.removeFile"))
-            case .failed, .cancelled:
+            case .cancelled:
+                Button(app.t("media.retry")) { app.retryJob(job.id) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.black)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(theme.action, in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                    .carbonHover(radius: 12)
+                Button("Remove from queue") { app.removeJob(job.id) }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.text3))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                    .carbonHover(radius: 12)
+            case .failed:
                 Button(app.t("media.retry")) { app.retryJob(job.id) }
                     .buttonStyle(CarbonButtonStyle(variant: .primary))
                 Button("Remove from queue") { app.removeJob(job.id) }

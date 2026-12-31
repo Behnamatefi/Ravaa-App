@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                       window.attachedSheet == nil, (window.firstResponder as? NSTextView)?.isFieldEditor != true,
                       event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
                 switch event.modifierFlags.intersection([.command, .shift, .control, .option]) {
-                case .command: app.undoTranscript()
+                case .command: app.showSearch = true
                 case [.command, .shift]: app.redoTranscript()
                 default: return false
                 }
@@ -190,12 +190,11 @@ struct AppCommands: Commands {
                 .keyboardShortcut(",", modifiers: .command)
         }
         CommandGroup(after: .undoRedo) {
-            Button("Search Ravaa") { app.showSearch = true }.keyboardShortcut("k", modifiers: .command)
+            Button("Search Ravaa") { app.showSearch = true }.keyboardShortcut("z", modifiers: .command)
                 .disabled(app.showSettings || app.showRecovery || app.exportSheet)
         }
         CommandGroup(replacing: .undoRedo) {
             Button(app.tOr("studio.undo", "Undo", "واگرد")) { app.undoTranscript() }
-                .keyboardShortcut("z", modifiers: .command)
             Button(app.tOr("studio.redo", "Redo", "ازنو")) { app.redoTranscript() }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
         }

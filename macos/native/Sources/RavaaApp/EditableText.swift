@@ -1,6 +1,6 @@
 // Self-sizing NSTextView wrapper used by Transcript Studio for mixed Persian/English editing.
 // Natural base direction lets each paragraph align by its first strong character; Persian text
-// uses Vazirmatn while Latin text uses the system font.
+// uses Vazirmatn while Latin text uses Inter.
 import SwiftUI
 import AppKit
 import RavaaKit
@@ -70,16 +70,15 @@ struct EditableTextView: NSViewRepresentable {
     var readOnly = false
 
     static func font(for text: String, size: CGFloat, weight: NSFont.Weight) -> NSFont {
-        if TextStyle.containsPersian(text) || text.contains("\u{200C}") {
-            let name: String
-            switch weight {
-            case .bold, .heavy, .black: name = "Vazirmatn-Bold"
-            case .semibold: name = "Vazirmatn-SemiBold"
-            case .medium: name = "Vazirmatn-Medium"
-            default: name = "Vazirmatn-Regular"
-            }
-            if let f = NSFont(name: name, size: size) { return f }
+        let family = TextStyle.containsPersian(text) || text.contains("\u{200C}") ? "Vazirmatn" : "Inter"
+        let name: String
+        switch weight {
+        case .bold, .heavy, .black: name = family + "-Bold"
+        case .semibold: name = family + "-SemiBold"
+        case .medium: name = family + "-Medium"
+        default: name = family + "-Regular"
         }
+        if let f = NSFont(name: name, size: size) { return f }
         return NSFont.systemFont(ofSize: size, weight: weight)
     }
 

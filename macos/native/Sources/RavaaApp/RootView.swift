@@ -38,6 +38,7 @@ struct RootView: View {
         }
         .toolbar(removing: .sidebarToggle)
         .toolbar(.hidden, for: .windowToolbar)
+        .font(app.font(13))
         .environment(\.locale, Locale(identifier: "en"))
         .background(theme.content)
         .tint(theme.accent)
@@ -62,7 +63,7 @@ struct RootView: View {
                 .environmentObject(app).environment(\.theme, theme).tint(theme.accent)
         }
         .sheet(isPresented: _app.projectedValue.showSearch) {
-            ProjectSearch().environmentObject(app).environment(\.theme, theme)
+            ProjectSearch(scope: app.screen == .studio ? app.selectedProject : nil).environmentObject(app).environment(\.theme, theme)
                 .presentationBackground(.clear)
         }
         .sheet(isPresented: _app.projectedValue.showRecovery) {
@@ -176,7 +177,7 @@ struct SidebarView: View {
                     .foregroundStyle(app.unreadFirst ? theme.accentText : theme.text2)
                     .help("Unread first").accessibilityAddTraits(app.unreadFirst ? .isSelected : [])
                 Button("Search", systemImage: "magnifyingglass") { app.showSearch = true }
-                    .foregroundStyle(theme.text2).help("Search ⌘K")
+                    .foregroundStyle(theme.text2).help("Search ⌘Z")
             }.labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 16))
                 .padding(.horizontal, 14).padding(.bottom, 22)
             SidebarRow(screen: .live, collapsed: false, badge: 0)
@@ -495,22 +496,31 @@ struct StudioSurface: ViewModifier {
 private struct ProjectSearch: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.theme) private var theme
+    @State var scope: Project?
     @State private var query = ""
     @FocusState private var focused: Bool
 
-    private var results: [(project: Project, match: Segment?)] {
+    private var results: [(project: Project, match: Segment?, resultID: String)] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let scope {
+            guard !term.isEmpty else { return [] }
+            return scope.segments.compactMap { row in
+                guard row.text.localizedCaseInsensitiveContains(term) || row.originalText.localizedCaseInsensitiveContains(term) ||
+                    row.speaker?.localizedCaseInsensitiveContains(term) == true else { return nil }
+                return (scope, row, row.id)
+            }
+        }
         return app.projects.compactMap { project in
             if term.isEmpty || project.name.localizedCaseInsensitiveContains(term) ||
                 project.sourceName.localizedCaseInsensitiveContains(term) ||
                 (project.mediaPath as NSString?)?.lastPathComponent.localizedCaseInsensitiveContains(term) == true {
-                return (project, nil)
+                return (project, nil, project.id)
             }
             guard let match = project.segments.first(where: {
                 $0.text.localizedCaseInsensitiveContains(term) || $0.originalText.localizedCaseInsensitiveContains(term) ||
                 $0.speaker?.localizedCaseInsensitiveContains(term) == true
             }) else { return nil }
-            return (project, match)
+            return (project, match, project.id)
         }
     }
 
@@ -519,7 +529,23 @@ private struct ProjectSearch: View {
         VStack(spacing: 0) {
             HStack {
                 Image(systemName: "magnifyingglass")
-                TextField("Search transcripts, speakers, projects and files", text: $query)
+                if let scope {
+                    Button {
+                        self.scope = nil
+                        focused = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("Search in " + scope.name).lineLimit(1).truncationMode(.middle)
+                            Image(systemName: "xmark").font(.caption)
+                        }
+                        .font(app.font(13, .medium)).foregroundStyle(theme.accentText)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(theme.accentSoft, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain).frame(maxWidth: 240)
+                    .help("Search all projects").accessibilityLabel("Remove file filter")
+                }
+                TextField(scope == nil ? "Search transcripts, speakers, projects and files" : "Search text or speakers", text: $query)
                     .textFieldStyle(.plain).focused($focused)
                     .onSubmit { if let first = matches.first { open(first) } }
                 Button("Close", systemImage: "xmark") { app.showSearch = false }
@@ -528,8 +554,8 @@ private struct ProjectSearch: View {
             Hairline()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    if matches.isEmpty { Text("No results").foregroundStyle(theme.text2).padding() }
-                    ForEach(matches, id: \.project.id) { item in
+                    if matches.isEmpty && !query.isEmpty { Text("No results").foregroundStyle(theme.text2).padding() }
+                    ForEach(matches, id: \.resultID) { item in
                         Button { open(item) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.project.name).font(app.font(14, .medium))
@@ -547,9 +573,12 @@ private struct ProjectSearch: View {
             .onAppear { focused = true }
     }
 
-    private func open(_ item: (project: Project, match: Segment?)) {
+    private func open(_ item: (project: Project, match: Segment?, resultID: String)) {
         app.showSearch = false
-        app.openProject(item.project.id)
-        if let match = item.match { app.selectSegment(match.id, toggle: false) }
+        if app.screen != .studio || app.selectedProjectID != item.project.id { app.openProject(item.project.id) }
+        if let match = item.match {
+            app.studioTab = .transcript
+            app.selectSegment(match.id, toggle: false)
+        }
     }
 }
