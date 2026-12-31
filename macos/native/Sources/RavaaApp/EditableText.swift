@@ -12,9 +12,11 @@ final class TimedTextView: NSTextView {
     private var observation: AnyCancellable?
     private var active: NSRange?
     private var previous: Segment?
+    private var previousString = ""
 
     func sync(_ segment: Segment?, player: StudioPlayback?) {
-        guard segment != previous || self.player !== player else { return }
+        guard segment != previous || self.player !== player || previousString != string else { return }
+        previousString = string
         previous = segment
         self.player = player
         observation = nil
@@ -33,19 +35,19 @@ final class TimedTextView: NSTextView {
         }
         observation = player.$seconds.sink { [weak self] time in
             guard let self, !self.hasMarkedText() else { return }
-            let current = self.player?.hasAudio == true && time >= segment.start && time < segment.end
+            let current = self.player?.highlightedSegment(at: time) == segment.id
             if self.drawsBackground != current {
-                self.backgroundColor = current ? NSColor.controlAccentColor.withAlphaComponent(0.10) : .clear
+                self.backgroundColor = current ? NSColor.systemOrange.withAlphaComponent(0.06) : .clear
                 self.drawsBackground = current
             }
-            let next = current ? self.times.first { time >= $0.1.start && time < $0.1.end }?.0 : nil
+            let next = current ? (self.times.last { $0.1.start <= time } ?? self.times.first)?.0 : nil
             guard next != self.active else { return }
             if let old = self.active, NSMaxRange(old) <= self.string.utf16.count {
                 self.layoutManager?.removeTemporaryAttribute(.backgroundColor, forCharacterRange: old)
             }
             self.active = next
             if let next, NSMaxRange(next) <= self.string.utf16.count {
-                self.layoutManager?.addTemporaryAttribute(.backgroundColor, value: NSColor.systemYellow.withAlphaComponent(0.48), forCharacterRange: next)
+                self.layoutManager?.addTemporaryAttribute(.backgroundColor, value: NSColor.systemOrange.withAlphaComponent(0.45), forCharacterRange: next)
             }
         }
     }

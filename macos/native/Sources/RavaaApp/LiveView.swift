@@ -78,6 +78,7 @@ struct LiveView: View {
         }
     }
 
+    @State private var dropping = false
     private var ready: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 24) {
@@ -99,9 +100,16 @@ struct LiveView: View {
                 Text("Drop audio or video files here").font(app.font(14)).foregroundStyle(theme.text3)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             SpeechControls(live: true).padding(10)
-                .background(theme.panel, in: RoundedRectangle(cornerRadius: 16))
+                .background(theme.panel, in: RoundedRectangle(cornerRadius: 32))
                 .padding(.bottom, 28)
-        }.onDrop(of: [.fileURL], isTargeted: nil) { app.handleMediaDrop($0) }
+        }.overlay {
+            if dropping {
+                RoundedRectangle(cornerRadius: 24).fill(theme.content.opacity(0.94))
+                    .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
+                    .overlay(Label("Release to transcribe", systemImage: "arrow.down.doc").font(app.font(22, .semibold)).foregroundStyle(theme.accentText))
+                    .padding(16).allowsHitTesting(false)
+            }
+        }.onDrop(of: [.fileURL], isTargeted: $dropping) { app.handleMediaDrop($0) }
     }
 
     private var wordCounts: some View {

@@ -29,7 +29,7 @@ struct StudioTimeline: View {
         }
         .padding(.horizontal, 22)
         .frame(maxWidth: .infinity)
-        .modifier(StudioSurface()).padding(10)
+        .overlay(alignment: .top) { Hairline() }.padding(.horizontal, 12)
         .onChange(of: app.liveStatus.isActive) { _, active in if active { player.pause() } }
     }
 
@@ -73,8 +73,8 @@ struct StudioTimeline: View {
                 Button { if player.playing { player.pause() } else { player.play() } } label: {
                     CarbonIcon(name: player.playing ? "pause.fill" : "play.fill", size: 14, weight: .semibold)
                         .offset(x: player.playing ? 0 : 1)
-                        .frame(width: 34, height: 34).foregroundStyle(theme.accentText)
-                        .background(theme.accentSoft, in: Circle()).contentShape(Circle())
+                        .frame(width: 40, height: 40).foregroundStyle(theme.text)
+                        .background(theme.raised, in: Circle()).contentShape(Circle())
                 }
                 .buttonStyle(.plain).keyboardShortcut(.space, modifiers: [.command, .option])
                 .help(label).accessibilityLabel(label)
@@ -102,7 +102,7 @@ struct StudioTimeline: View {
             Text(stamp(player.duration)).foregroundStyle(theme.text2)
         }
         .frame(maxWidth: 1040).frame(height: 78)
-        .font(.system(size: 12, weight: .medium).monospacedDigit())
+        .font(.system(size: 14, weight: .medium).monospacedDigit())
         .environment(\.layoutDirection, .leftToRight)
     }
 }

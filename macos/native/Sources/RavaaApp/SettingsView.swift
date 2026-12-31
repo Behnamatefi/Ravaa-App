@@ -12,7 +12,10 @@ struct SettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenTopBar(title: app.t("settings.title")) { EmptyView() }
+            ScreenTopBar(title: app.t("settings.title")) {
+                Button("Close", systemImage: "xmark") { app.showSettings = false }
+                    .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle()).keyboardShortcut(.cancelAction)
+            }
             HStack(spacing: 0) {
                 sectionList
                 ScrollView {
@@ -42,7 +45,8 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: { decision in Text(app.t(decision.removing ? "models.removeBody" : "models.confirmRestore")) }
         .background(theme.content)
-        .onAppear { app.refreshInputDevices() }
+        .onAppear { app.refreshInputDevices(); app.refreshStorageStats() }
+        .sheet(isPresented: _app.projectedValue.showLicences) { LicencesSheet().environmentObject(app).environment(\.theme, theme) }
     }
 
     private var decisionTitle: String {
@@ -57,7 +61,7 @@ struct SettingsView: View {
             ForEach(SettingsSection.allCases) { s in
                 let selected = app.settingsSection == s
                 if [.recording, .editor, .performance, .diagnostics].contains(s) { Hairline().padding(.horizontal, 8).padding(.vertical, 7) }
-                Button { app.settingsSection = s; app.go(.settings) } label: {
+                Button { app.settingsSection = s } label: {
                     HStack(spacing: 9) {
                         CarbonIcon(name: s.icon, size: 13.5, weight: selected ? .semibold : .regular).foregroundStyle(selected ? theme.accentText : theme.text2)
                         Text(app.t(s == .editor ? "settings.editorShort" : "settings.\(s.rawValue)")).font(app.font(13, selected ? .semibold : .regular)).foregroundStyle(selected ? theme.accentText : theme.text).lineLimit(1)

@@ -171,6 +171,10 @@ struct AppCommands: Commands {
             Button("Settings…") { app.go(.settings) }
                 .keyboardShortcut(",", modifiers: .command)
         }
+        CommandGroup(after: .undoRedo) {
+            Button("Search Ravaa") { app.showSearch = true }.keyboardShortcut("k", modifiers: .command)
+                .disabled(app.showSettings || app.showRecovery || app.exportSheet)
+        }
         CommandGroup(replacing: .undoRedo) {
             Button(app.tOr("studio.undo", "Undo", "واگرد")) { app.undoTranscript() }
                 .keyboardShortcut("z", modifiers: .command)

@@ -114,8 +114,8 @@ private struct JobCard: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            WaveformCanvas(signal: .empty, mode: .standby).frame(width: 350, height: 56)
-            Text(job.status == .transcribing && job.progress < 0.5 ? "Transcribing audio" :
+            if job.status != .cancelled { WaveformCanvas(signal: .empty, mode: .standby).frame(width: 350, height: 56) }
+            Text(job.status == .cancelled ? "Transcription cancelled" : job.status == .transcribing && job.progress < 0.5 ? "Transcribing audio" :
                  job.status == .transcribing && job.parseSpeakers ? "Identifying speakers" : app.t(job.status.key))
                 .font(app.font(26, .bold)).foregroundStyle(theme.text)
             statusArea
@@ -261,10 +261,7 @@ private struct JobCard: View {
             }
             .padding(.top, 1)
         case .cancelled:
-            HStack(spacing: 5) {
-                CarbonIcon(name: "info.circle", size: 11.5).foregroundStyle(theme.amber)
-                Text(app.t("media.cancelled")).font(app.font(12)).foregroundStyle(theme.text2)
-            }
+            Text("Your original file is unchanged.").font(app.font(14)).foregroundStyle(theme.text2)
             .padding(.top, 1)
         }
     }
@@ -315,9 +312,9 @@ private struct JobCard: View {
                     .buttonStyle(CarbonIconButtonStyle(size: 24)).help(app.t("media.removeFile"))
             case .failed, .cancelled:
                 Button(app.t("media.retry")) { app.retryJob(job.id) }
-                    .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
-                Button { app.removeJob(job.id) } label: { CarbonIcon(name: "trash", size: 13) }
-                    .buttonStyle(CarbonIconButtonStyle()).help(app.t("media.removeFile"))
+                    .buttonStyle(CarbonButtonStyle(variant: .primary))
+                Button("Remove from queue") { app.removeJob(job.id) }
+                    .buttonStyle(CarbonButtonStyle(variant: .secondary))
             }
         }
     }

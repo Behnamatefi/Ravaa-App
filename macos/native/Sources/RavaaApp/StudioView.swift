@@ -45,23 +45,8 @@ struct StudioView: View {
                             }
                             if app.studioTab == .transcript {
                                 if app.findOpen { findBar(project) }
-                                HStack {
-                                    InputMenu(icon: "line.3.horizontal.decrease", label: "Filter", value: "Filter") {
-                                        Toggle("Uncertain only", isOn: $uncertain)
-                                        Picker("Speaker", selection: $speakerFilter) {
-                                            Text("All speakers").tag("")
-                                            ForEach(Set(project.segments.compactMap(\.speaker)).sorted(), id: \.self) { Text($0).tag($0) }
-                                        }
-                                    }.fixedSize()
-                                    if uncertain { Text("Review") }
-                                    if !speakerFilter.isEmpty { Text(speakerFilter).lineLimit(1) }
-                                    Spacer()
-                                    if project.mediaPath != nil {
-                                        Toggle("Follow Playback", isOn: $follow).toggleStyle(.button)
-                                            .onChange(of: follow) { _, _ in lastTurn = nil }
-                                    }
-                                }.controlSize(.small).padding(.horizontal, 20).padding(.vertical, 6)
-                                .onChange(of: project.speakers?.aliases) { _, _ in speakerFilter = "" }
+                                titleBlock(project)
+                                    .onChange(of: project.speakers?.aliases) { _, _ in speakerFilter = "" }
                                 transcriptPane(project)
                             } else {
                                 subtitlesPane(project)
@@ -209,7 +194,7 @@ struct StudioView: View {
             if narrow { inspectorPopover.toggle() }
             else if app.reduceMotion { app.inspectorVisible.toggle() }
             else { withAnimation(.easeInOut(duration: 0.18)) { app.inspectorVisible.toggle() } }
-        } label: { CarbonIcon(name: "sidebar.trailing", size: 14) }
+        } label: { CarbonIcon(name: "gearshape", size: 15) }
         .buttonStyle(CarbonIconButtonStyle(prominent: narrow ? inspectorPopover : app.inspectorVisible))
         .help(title).accessibilityLabel(title)
         .popover(isPresented: Binding(get: { narrow && inspectorPopover }, set: { inspectorPopover = $0 }), arrowEdge: .bottom) {
@@ -240,7 +225,7 @@ struct StudioView: View {
 
     private func transcriptPane(_ p: Project) -> some View {
         GeometryReader { geo in
-            let column = max(200, min(850, geo.size.width - 44))
+            let column = max(200, min(740, geo.size.width - 44))
             let showTime = app.settings.showTimestamps && p.duration > 0
             let visible = p.segments.enumerated().filter { _, row in
                 (speakerFilter.isEmpty || speakerFilter == row.speaker) &&
@@ -249,7 +234,6 @@ struct StudioView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 10) {
-                    titleBlock(p)
                     if p.duration == 0 && p.wordCount == 0 {
                         HStack {
                             Button("Import Audio or Video…") { app.importPanel() }
@@ -260,7 +244,7 @@ struct StudioView: View {
                         Button(app.t("studio.beginText")) { app.addBlankParagraph() }
                             .buttonStyle(CarbonButtonStyle(variant: .secondary)).padding(.top, 30)
                     } else {
-                        LazyVStack(spacing: 16) {
+                        LazyVStack(spacing: 24) {
                             ForEach(visible, id: \.element.id) { idx, seg in
                                 SegmentRow(
                                     projectID: p.id, seg: seg,
@@ -294,6 +278,9 @@ struct StudioView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 56)
             }
+            .onChange(of: p.segments) { _, rows in
+                if app.playback.projectID == p.id { app.playback.segments = rows }
+            }
             .onAppear {
                 if let id = app.selectedSegmentID { proxy.scrollTo(id, anchor: .center) }
             }
@@ -302,7 +289,8 @@ struct StudioView: View {
             }
             .onReceive(app.playback.$seconds) { time in
                 guard follow, app.playback.playing, app.playback.projectID == p.id,
-                      let row = visible.first(where: { $0.element.start <= time && time < $0.element.end })?.element,
+                      let activeID = app.playback.highlightedSegment(at: time),
+                      let row = visible.first(where: { $0.element.id == activeID })?.element,
                       lastTurn != row.id else { return }
                 lastTurn = row.id
                 proxy.scrollTo(row.id, anchor: .center)
@@ -356,6 +344,16 @@ struct StudioView: View {
 
     private func titleBlock(_ p: Project) -> some View {
         HStack(spacing: 16) {
+            if app.studioTab == .transcript {
+                InputMenu(icon: "line.3.horizontal.decrease", label: "Filter", value: speakerFilter.isEmpty ? (uncertain ? "Review" : "Filter") : speakerFilter, limit: 80) {
+                    Toggle("Uncertain only", isOn: $uncertain)
+                    Picker("Speaker", selection: $speakerFilter) {
+                        Text("All speakers").tag("")
+                        ForEach(Set(p.segments.compactMap(\.speaker)).sorted(), id: \.self) { Text($0).tag($0) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     if p.language.asr != nil {
@@ -377,10 +375,13 @@ struct StudioView: View {
                                 selection: _app.projectedValue.transcriptView)
                     .fixedSize()
             }
+            if app.studioTab == .transcript && p.mediaPath != nil {
+                Toggle("Follow Playback", isOn: $follow).toggleStyle(.button).controlSize(.small)
+                    .onChange(of: follow) { _, _ in lastTurn = nil }
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
         .overlay(alignment: .bottom) { Hairline().padding(.horizontal, 12) }
     }
 
@@ -474,7 +475,7 @@ private struct SegmentRow: View {
                 let stamp = app.num(formatClock(seg.start, hours: hours))
                 let canSeek = !app.liveStatus.isActive && app.selectedProject?.mediaPath != nil
                 Button { app.playback.seek(to: seg.start) } label: {
-                    Text(stamp).font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                    Text(stamp).font(.system(size: 13, weight: .medium).monospacedDigit())
                         .foregroundStyle(theme.text2)
                         .environment(\.layoutDirection, .leftToRight)
                         .frame(width: hours ? 70 : 50, height: 27)
@@ -487,7 +488,7 @@ private struct SegmentRow: View {
             if let sp = seg.speaker, !sp.isEmpty {
                     Text(sp).lineLimit(2).font(AppFont.font(for: TextStyle.containsPersian(sp) ? .fa : .en, size: 14, weight: .semibold))
                         .foregroundStyle(theme.text)
-                        .frame(width: 86, alignment: .leading)
+                        .frame(width: 90, alignment: .leading)
                         .padding(.top, 4)
                         .environment(\.layoutDirection, .leftToRight)
                 }
@@ -500,21 +501,11 @@ private struct SegmentRow: View {
                         Label("Review speaker", systemImage: "questionmark.circle")
                     }
                 }
-                if originalView {
-                    Text(seg.originalText)
-                        .font(AppFont.font(for: dir == "rtl" ? .fa : .en, size: fontSize, weight: .regular))
-                        .foregroundStyle(theme.text)
-                        .lineSpacing(7)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .multilineTextAlignment(.leading)
-                        .environment(\.layoutDirection, dir == "rtl" ? .rightToLeft : .leftToRight)
-                        .textSelection(.enabled)
-                        .padding(.vertical, 4)
-                } else {
+                Group {
                     EditableTextView(
                         text: _text, fontSize: fontSize, textColor: NSColor(theme.text), lineSpacing: 7,
                         onBeginEditing: { if app.selectedSegmentID != seg.id { app.selectSegment(seg.id, toggle: false) } },
-                        segment: seg, player: app.liveStatus.isActive ? nil : app.playback, direction: app.writingDirection
+                        segment: seg, player: app.liveStatus.isActive ? nil : app.playback, direction: app.writingDirection, readOnly: originalView
                     )
                     .frame(maxWidth: .infinity, minHeight: empty ? 98 : 30, alignment: .topLeading)
                     .overlay(alignment: .topLeading) {

@@ -61,33 +61,88 @@ struct SpeechControls: View {
                 set: { app.liveQuality = $0; app.mediaQualityOverride = $0 })
     }
 
+    private var speakerOptions: [(Int, String)] {
+        var items = [(0, "Auto")]
+        for n in 1...10 { items.append((n, n == 2 ? "2 (1:1)" : String(n))) }
+        return items
+    }
+
     var body: some View {
         let options = app.languageChoices()
-        let current = options.first { $0.id == language.wrappedValue }?.label ?? language.wrappedValue.uppercased()
         HStack(spacing: 8) {
             if live {
-                MicrophoneChooser(iconOnly: true)
-            }
-            InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"), value: current, limit: 127, iconOnly: live) {
-                Picker(app.t("settings.spokenLanguage"), selection: language) {
-                    ForEach(options, id: \.id) { l in Text(l.label).tag(l.id) }
+                CapturePicker(icon: "mic", title: app.t("settings.inputDevice"),
+                    selection: Binding(get: { app.selectedInputUID ?? "" }, set: app.selectInputDevice),
+                    options: [("", app.t("live.inputDefault"))] + app.inputDevices.map { ($0.uid, $0.name) })
+                CapturePicker(icon: "globe", title: app.t("settings.spokenLanguage"), selection: language,
+                              options: options.map { ($0.id, $0.label) })
+                CapturePicker(icon: "slider.horizontal.3", title: app.t("live.quality"), selection: quality,
+                              options: QualityMode.allCases.map { ($0, app.qualityName($0)) })
+                CapturePicker<Int>(icon: "person.2", title: "Speaker count", selection: Binding<Int>(
+                    get: { app.speakerCount }, set: { app.speakerCount = $0 }),
+                    options: speakerOptions)
+                    .disabled(app.settings.separateSpeakers == false)
+            } else {
+                InputMenu(icon: "globe", label: app.t("settings.spokenLanguage"),
+                          value: options.first { $0.id == language.wrappedValue }?.label ?? language.wrappedValue) {
+                    Picker(app.t("settings.spokenLanguage"), selection: language) {
+                        ForEach(options, id: \.id) { Text($0.label).tag($0.id) }
+                    }.pickerStyle(.inline)
                 }
-                .pickerStyle(.inline)
-            }
-            InputMenu(icon: "slider.horizontal.3", label: app.t("live.quality"), value: app.qualityName(quality.wrappedValue), limit: 110, iconOnly: live) {
-                Picker(app.t("live.quality"), selection: quality) {
-                    ForEach(QualityMode.allCases, id: \.self) { q in Text(app.qualityName(q)).tag(q) }
+                InputMenu(icon: "slider.horizontal.3", label: app.t("live.quality"), value: app.qualityName(quality.wrappedValue)) {
+                    Picker(app.t("live.quality"), selection: quality) {
+                        ForEach(QualityMode.allCases, id: \.self) { Text(app.qualityName($0)).tag($0) }
+                    }.pickerStyle(.inline)
                 }
-                .pickerStyle(.inline)
-            }
-            if live || app.settings.separateSpeakers != false {
-                InputMenu(icon: "person.2", label: "Speaker count", value: app.speakerCount == 0 ? "Auto" : String(app.speakerCount), iconOnly: live) {
+                if app.settings.separateSpeakers != false {
                     SpeakerCountPicker(count: Binding(get: { app.speakerCount }, set: { app.speakerCount = $0 }))
-                        .pickerStyle(.inline)
-                }.disabled(app.settings.separateSpeakers == false)
+                }
             }
-        }
-        .disabled(app.modelsInTransition)
+        }.disabled(app.modelsInTransition)
+    }
+}
+
+private struct CapturePicker<Value: Hashable>: View {
+    let icon: String
+    let title: String
+    @Binding var selection: Value
+    let options: [(Value, String)]
+    @Environment(\.theme) private var theme
+    @State private var expanded = false
+
+    var body: some View {
+        Button { expanded.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 17))
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+            }.frame(width: 68, height: 44).foregroundStyle(theme.text)
+                .background(theme.raised, in: Capsule())
+                .overlay(Capsule().strokeBorder(expanded ? theme.accent : theme.hairlineStrong))
+                .contentShape(Capsule())
+        }.buttonStyle(.plain).carbonHover()
+            .help(title + " · " + (options.first { $0.0 == selection }?.1 ?? ""))
+            .accessibilityLabel(title).accessibilityValue(options.first { $0.0 == selection }?.1 ?? "")
+            .popover(isPresented: $expanded, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text2).padding(.leading, 32)
+                    ScrollView {
+                        VStack(spacing: 2) {
+                            ForEach(options, id: \.0) { option in
+                                Button {
+                                    selection = option.0
+                                    expanded = false
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "checkmark").opacity(selection == option.0 ? 1 : 0)
+                                        Text(option.1).lineLimit(2)
+                                        Spacer()
+                                    }.padding(9).contentShape(Rectangle())
+                                }.buttonStyle(.plain).carbonHover().accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                            }
+                        }
+                    }.frame(height: min(320, CGFloat(options.count) * 38))
+                }.padding(12).frame(width: 320).foregroundStyle(theme.text).background(theme.panel)
+            }
     }
 }
 

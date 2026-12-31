@@ -29,10 +29,17 @@ final class StudioPlayback: ObservableObject {
     var hasAudio: Bool { pcm != nil }
     var playing: Bool { status == .playing }
 
+    func highlightedSegment(at time: Double) -> String? {
+        guard hasAudio, let first = segments.first else { return nil }
+        return segments.last(where: { $0.start <= time })?.id ?? first.id
+    }
+
+    var segments: [Segment] = []
     var blocked = false { didSet { if blocked { pause() } } }
 
     func prepareTake(_ project: Project, source: PCMSource, graph: WaveformSnapshot) {
         close()
+        segments = project.segments
         projectID = project.id
         pcm = source
         overview = graph
@@ -42,6 +49,7 @@ final class StudioPlayback: ObservableObject {
     func prepare(_ project: Project?) {
         close()
         guard let project, let path = project.mediaPath, !path.isEmpty else { return }
+        segments = project.segments
         projectID = project.id
         status = .preparing
         let request = CancelToken()
@@ -85,6 +93,7 @@ final class StudioPlayback: ObservableObject {
         preparation = nil
         stopGraph()
         projectID = nil
+        segments = []
         pcm = nil
         overview = .empty
         setPosition(0)
@@ -135,7 +144,7 @@ final class StudioPlayback: ObservableObject {
                         self.pause()
                     }
                 }
-            let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.synchronise() }
             }
             clock = timer

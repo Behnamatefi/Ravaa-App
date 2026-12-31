@@ -180,7 +180,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var uiLanguage: UILanguage = .en
     public var disabledLanguages: Set<String>?
     public var increaseContrast: Bool = false
-    public var defaultQuality: QualityMode = .balanced
+    public var defaultQuality: QualityMode = .accurate
     /// Optional keys keep existing preferences readable. Older builds shared
     /// the default file quality with Live Recording.
     public var recordingQuality: QualityMode?

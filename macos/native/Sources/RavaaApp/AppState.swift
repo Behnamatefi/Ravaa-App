@@ -233,6 +233,15 @@ final class AppState: ObservableObject {
     @Published var engineLoaded: [String] = []
 
     @Published var settingsSection: SettingsSection = .general
+    @Published var showSettings = false
+    @Published var showSearch = false
+    @Published var unreadFirst = false
+
+    var sidebarProjects: [Project] {
+        let visible = projects.filter { p in !jobs.contains { $0.projectID == p.id && $0.status.isActive } }
+        guard unreadFirst else { return visible }
+        return visible.filter { unreadProjects.contains($0.id) } + visible.filter { !unreadProjects.contains($0.id) }
+    }
     @Published var showAbout = false
     @Published var showLicences = false
     @Published var focusMode = false
@@ -420,6 +429,12 @@ final class AppState: ObservableObject {
 
     func go(_ target: Screen, job: UUID? = nil, previous: Destination? = nil) {
         guard workspaceReady else { return }
+        if target == .settings || target == .models {
+            if target == .models { settingsSection = .languages }
+            showSettings = true
+            return
+        }
+        showSettings = false
         if screen == .studio && target != .studio {
             guard flushSave() else { return }
             focusMode = false
@@ -431,9 +446,8 @@ final class AppState: ObservableObject {
             } else { playback.prepare(project) }
         }
         let before = previous ?? currentDestination
-        if target == .models { settingsSection = .languages }
         if target == .media { selectedJobID = job ?? jobs.last?.id }
-        screen = target == .models ? .settings : target
+        screen = target
         if !navigating && before != currentDestination {
             backHistory.append(before)
             forwardHistory.removeAll()
@@ -444,7 +458,7 @@ final class AppState: ObservableObject {
         uiState.selectedProjectId = selectedProjectID
         UIStateStore.save(uiState)
         if target == .library { refreshProjects() }
-        if target == .settings { refreshStorageStats() }
+
     }
 
     /// Respect the system-wide Reduce Motion accessibility preference.
@@ -1193,7 +1207,7 @@ final class AppState: ObservableObject {
     }
 
     private func processJob(_ id: UUID, engine: AsrEngine) async {
-        guard let job = jobs.first(where: { $0.id == id }) else { return }
+        guard let job = jobs.first(where: { $0.id == id }), job.status == .queued else { return }
         let url = job.url
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -1340,6 +1354,7 @@ final class AppState: ObservableObject {
                     }
                 }
             } catch {
+                if token.isCancelled { refreshProjects(); return }
                 if job.previous != nil { throw error }
                 errorMessage = error.localizedDescription
             }
@@ -1394,7 +1409,8 @@ final class AppState: ObservableObject {
     }
 
     func retryJob(_ id: UUID) {
-        if let pid = jobs.first(where: { $0.id == id })?.projectID {
+        guard let job = jobs.first(where: { $0.id == id }), job.status == .failed || job.status == .cancelled else { return }
+        if let pid = job.projectID {
             openProject(pid)
             if selectedProjectID == pid {
                 updateJob(id) { $0.status = .done; $0.progress = 1; $0.detail = "Transcript saved" }

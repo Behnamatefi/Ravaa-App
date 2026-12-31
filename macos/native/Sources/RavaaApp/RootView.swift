@@ -57,6 +57,14 @@ struct RootView: View {
             }
         }
         .animation(app.reduceMotion ? nil : .easeOut(duration: 0.18), value: app.toast)
+        .sheet(isPresented: _app.projectedValue.showSettings) {
+            SettingsView().frame(width: 820, height: 620)
+                .environmentObject(app).environment(\.theme, theme).tint(theme.accent)
+        }
+        .sheet(isPresented: _app.projectedValue.showSearch) {
+            ProjectSearch().environmentObject(app).environment(\.theme, theme)
+                .presentationBackground(.clear)
+        }
         .sheet(isPresented: _app.projectedValue.showRecovery) {
             RecoverySheet()
                 .environmentObject(app)
@@ -67,7 +75,7 @@ struct RootView: View {
         .sheet(isPresented: _app.projectedValue.showAbout) {
             AboutSheet().environmentObject(app).environment(\.theme, theme).environment(\.layoutDirection, app.isRTL ? .rightToLeft : .leftToRight)
         }
-        .sheet(isPresented: _app.projectedValue.showLicences) {
+        .sheet(isPresented: Binding(get: { app.showLicences && !app.showSettings }, set: { app.showLicences = $0 })) {
             LicencesSheet().environmentObject(app).environment(\.theme, theme).environment(\.layoutDirection, app.isRTL ? .rightToLeft : .leftToRight)
         }
         .sheet(isPresented: _app.projectedValue.exportSheet) {
@@ -140,9 +148,18 @@ struct SidebarView: View {
                     .disabled(app.forwardHistory.isEmpty)
             }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(theme.text2)
                 .font(.system(size: 16)).padding(.horizontal, 24).frame(height: 74)
-            Label { Text("Ravaa").foregroundStyle(theme.text) } icon: { Image(systemName: "waveform").foregroundStyle(theme.accent) }
-                .font(app.font(17, .bold))
-                .padding(.horizontal, 24).padding(.bottom, 22)
+            HStack(spacing: 12) {
+                Label { Text("Ravaa").foregroundStyle(theme.text).fixedSize() } icon: { Image(systemName: "waveform").foregroundStyle(theme.accent) }
+                    .labelStyle(.titleAndIcon)
+                    .font(app.font(17, .bold))
+                Spacer()
+                Button("Unread first", systemImage: "line.3.horizontal.decrease") { app.unreadFirst.toggle() }
+                    .foregroundStyle(app.unreadFirst ? theme.accentText : theme.text2)
+                    .help("Unread first").accessibilityAddTraits(app.unreadFirst ? .isSelected : [])
+                Button("Search", systemImage: "magnifyingglass") { app.showSearch = true }
+                    .foregroundStyle(theme.text2).help("Search ⌘K")
+            }.labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 16))
+                .padding(.horizontal, 14).padding(.bottom, 22)
             SidebarRow(screen: .live, collapsed: false, badge: 0)
             SidebarRow(screen: .library, collapsed: false, badge: 0)
             Hairline().padding(.vertical, 12)
@@ -164,7 +181,7 @@ struct SidebarView: View {
                             }
                         }
                     }
-                    ForEach(app.projects.filter { project in !app.jobs.contains { $0.projectID == project.id && $0.status.isActive } }) { project in
+                    ForEach(app.sidebarProjects) { project in
                         historyRow(project.name, selected: app.screen == .studio && app.selectedProjectID == project.id) {
                             app.openProject(project.id)
                         } indicator: {
@@ -294,7 +311,7 @@ struct SidebarRow: View {
     }
 
     var body: some View {
-        let selected = app.screen == screen || (screen == .settings && app.screen == .models)
+        let selected = screen == .settings ? app.showSettings : app.screen == screen && !app.showSettings
         Button { app.go(screen) } label: {
             HStack(spacing: collapsed ? 0 : 9) {
                 if collapsed {
@@ -418,5 +435,67 @@ struct StudioSurface: ViewModifier {
         } else {
             content.background(.regularMaterial, in: shape)
         }
+    }
+}
+
+private struct ProjectSearch: View {
+    @EnvironmentObject private var app: AppState
+    @Environment(\.theme) private var theme
+    @State private var query = ""
+    @FocusState private var focused: Bool
+
+    private var results: [(project: Project, match: Segment?)] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return app.projects.compactMap { project in
+            if term.isEmpty || project.name.localizedCaseInsensitiveContains(term) ||
+                project.sourceName.localizedCaseInsensitiveContains(term) ||
+                (project.mediaPath as NSString?)?.lastPathComponent.localizedCaseInsensitiveContains(term) == true {
+                return (project, nil)
+            }
+            guard let match = project.segments.first(where: {
+                $0.text.localizedCaseInsensitiveContains(term) || $0.originalText.localizedCaseInsensitiveContains(term) ||
+                $0.speaker?.localizedCaseInsensitiveContains(term) == true
+            }) else { return nil }
+            return (project, match)
+        }
+    }
+
+    var body: some View {
+        let matches = results
+        VStack(spacing: 0) {
+            HStack {
+                Image(systemName: "magnifyingglass")
+                TextField("Search transcripts, speakers, projects and files", text: $query)
+                    .textFieldStyle(.plain).focused($focused)
+                    .onSubmit { if let first = matches.first { open(first) } }
+                Button("Close", systemImage: "xmark") { app.showSearch = false }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).keyboardShortcut(.cancelAction)
+            }.padding(20).font(app.font(16))
+            Hairline()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    if matches.isEmpty { Text("No results").foregroundStyle(theme.text2).padding() }
+                    ForEach(matches, id: \.project.id) { item in
+                        Button { open(item) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.project.name).font(app.font(14, .medium))
+                                Text(item.match.map { [$0.speaker, $0.text].compactMap { $0 }.joined(separator: " · ") } ?? item.project.sourceName)
+                                    .lineLimit(2).foregroundStyle(theme.text2).font(app.font(12))
+                            }.frame(maxWidth: .infinity, alignment: .leading).padding(10).contentShape(Rectangle())
+                        }.buttonStyle(.plain).carbonHover()
+                    }
+                }.padding(10)
+            }
+        }.frame(width: 620, height: 440).foregroundStyle(theme.text)
+            .background(theme.panel.opacity(0.82), in: RoundedRectangle(cornerRadius: 22))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(theme.hairlineStrong))
+            .onAppear { focused = true }
+    }
+
+    private func open(_ item: (project: Project, match: Segment?)) {
+        app.showSearch = false
+        app.openProject(item.project.id)
+        if let match = item.match { app.selectSegment(match.id, toggle: false) }
     }
 }

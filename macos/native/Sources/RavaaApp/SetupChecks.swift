@@ -24,6 +24,38 @@ extension SnapshotRunner {
             try await wait("Verified local state") { !app.modelsProvisioning }
             let file = URL(fileURLWithPath: fixture)
             switch mode {
+            case "setup-playback":
+                try check(app.workspaceReady && app.projects.isEmpty, "Fresh playback test")
+                let words = [Word(text: "First", start: 0, end: 0.1), Word(text: "second", start: 0.8, end: 1.0)]
+                let row = Segment(start: 0, end: 1, text: "First second", words: words, paraBreakBefore: true)
+                let project = Project(name: "Playback", kind: .audio, sourceName: file.lastPathComponent,
+                                      mediaPath: file.path, duration: 4, segments: [row])
+                try app.projectStore.save(project)
+                app.refreshProjects()
+                app.openProject(project.id)
+                try await wait("Playback ready") { app.playback.hasAudio }
+                let tv = TimedTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
+                tv.string = row.text
+                tv.sync(row, player: app.playback)
+                app.playback.play()
+                try await wait("Playback running") { app.playback.seconds >= 0.25 }
+                try check(tv.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 0, effectiveRange: nil) != nil, "Highlight persists through silence")
+                try await wait("Second word") { app.playback.seconds >= 0.85 }
+                try check(tv.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 6, effectiveRange: nil) != nil, "Highlight advances")
+                app.playback.pause()
+                try await wait("Paused") { !app.playback.playing }
+                app.playback.seek(to: 0)
+                try await wait("Rewind") { app.playback.seconds == 0 }
+                try check(app.playback.highlightedSegment(at: 0.6) == row.id, "No missing segment in gap")
+                app.go(.live)
+                app.addMediaURLs([file])
+                guard let job = app.jobs.last else { throw EngineError("Missing import") }
+                app.showJob(job.id)
+                app.cancelJob(job.id)
+                try await wait("Cancellation settled") { !app.queueProcessing }
+                try check(app.jobs.last?.status == .cancelled && app.errorMessage == nil, "No error after cancellation")
+                app.retryJob(job.id)
+                try await wait("Retry completed") { app.jobs.last?.status == .done }
             case "setup-design":
                 try check(app.workspaceReady && app.projects.isEmpty, "Isolated workspace")
                 let qa = PhaseFourChecks(app, out, fixtures: file.deletingLastPathComponent(), media: file)
@@ -39,6 +71,9 @@ extension SnapshotRunner {
                     app.jobs = [job]
                     app.showJob(job.id)
                     try await qa.snap("processing-" + name, after: 450)
+                    app.cancelJob(job.id)
+                    try check(app.jobs.first?.status == .cancelled && app.errorMessage == nil, "Cancelled without error")
+                    try await qa.snap("cancelled-" + name, after: 350)
                     app.navigate(back: true)
                     try check(app.screen == .live, "Back to capture")
                     app.navigate(back: false)
@@ -57,9 +92,16 @@ extension SnapshotRunner {
                 app.applySettings { $0.theme = .dark }
                 try await qa.snap("studio-dark", after: 450)
                 app.go(.settings)
-                try await qa.snap("settings-dark", after: 450)
+                try check(app.showSettings && app.screen == .studio, "Settings modal preserves editor")
+                await captureAux(to: out, name: "settings-dark")
                 app.applySettings { $0.theme = .light }
-                try await qa.snap("settings-light", after: 450)
+                await captureAux(to: out, name: "settings-light")
+                app.showSettings = false
+                await sleep(350)
+                app.showSearch = true
+                await captureAux(to: out, name: "search-light")
+                app.showSearch = false
+                await sleep(350)
                 app.go(.library)
                 try await qa.snap("library-light", after: 450)
             case "setup-speakers":
@@ -119,11 +161,11 @@ extension SnapshotRunner {
                 app.applySettings { $0.disabledLanguages = ["fa"] }
                 try check(!app.languageChoices().contains { $0.id == "fa" }, "Disabled language hidden")
                 app.applySettings { $0.disabledLanguages = [] }
-                await capture(to: out, name: "settings-models", after: 900)
+                await captureAux(to: out, name: "settings-models")
                 app.go(.settings)
                 for section in [SettingsSection.transcription, .recording, .subtitles, .storage] {
                     app.settingsSection = section
-                    await capture(to: out, name: "settings-" + section.rawValue, after: 500)
+                    await captureAux(to: out, name: "settings-" + section.rawValue)
                 }
             case "setup-reopen":
                 try check(app.workspaceReady && !app.updatesEnabled && app.projects.count == 1, "Offline reopen and explicit off")

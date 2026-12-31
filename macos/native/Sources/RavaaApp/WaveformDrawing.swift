@@ -180,7 +180,7 @@ struct WaveformDrawing: Equatable {
         if let cursor {
             let x = min(rect.maxX - 2, max(rect.minX + 1, snap(cursor)))
             ctx.setFillColor(blue(1))
-            ctx.fill(CGRect(x: x, y: rect.minY, width: 1.5, height: rect.height))
+            ctx.fill(CGRect(x: x, y: rect.minY, width: 2, height: rect.height))
         }
     }
 }
