@@ -58,7 +58,7 @@ struct SettingsView: View {
 
     private var sectionList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(SettingsSection.allCases.filter { $0 != .recording && $0 != .subtitles }) { s in
+            ForEach([SettingsSection.general, .transcription, .languages, .editor, .storage, .about]) { s in
                 let selected = app.settingsSection == s
                 if let heading = groupTitle(s) {
                     Text(heading).font(app.font(11, .semibold)).foregroundStyle(theme.text3)
@@ -93,8 +93,8 @@ struct SettingsView: View {
         switch section {
         case .general: return "APP"
         case .transcription: return "WORKSPACE"
-        case .performance: return "SYSTEM"
-        case .diagnostics: return "SUPPORT"
+        case .storage: return "SYSTEM"
+        case .about: return "SUPPORT"
         default: return nil
         }
     }
@@ -133,7 +133,10 @@ struct SettingsView: View {
         case .storage: storageSection
         case .privacy: privacySection
         case .diagnostics: diagnosticsSection
-        case .about: AboutContent(embedded: true)
+        case .about:
+            AboutContent(embedded: true)
+            sectionHeading("Diagnostics")
+            diagnosticsSection
         }
     }
 
@@ -149,6 +152,8 @@ struct SettingsView: View {
     private var generalSection: some View {
         let start = app.settings.startScreen ?? AppState.legacyStartScreen ?? "last"
         return VStack(alignment: .leading, spacing: 12) {
+            privacySection
+            sectionHeading("Appearance")
             AppearanceChoices().padding(.bottom, 12)
             SettingsCard {
                 HStack {
@@ -203,8 +208,6 @@ struct SettingsView: View {
                     get: { app.settings.recordingQuality ?? app.settings.defaultQuality },
                     set: { value in app.applySettings { $0.recordingQuality = value } }
                 ))
-                RowDivider()
-                SettingsToggleRow(title: app.t("settings.lowCpuLive"), subtitle: app.t("settings.lowCpuLiveNote"), isOn: binding(\.liveLowCpu))
             }.disabled(app.liveStatus.isActive)
             Button(app.t("settings.openSound")) {
                 if let u = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") { NSWorkspace.shared.open(u) }
@@ -246,15 +249,7 @@ struct SettingsView: View {
                         set: { value in app.applySettings { $0.separateSpeakers = value } }))
                     SpeakerCountPicker(count: Binding(get: { app.settings.speakerCount ?? 0 },
                         set: { value in app.applySettings { $0.speakerCount = value } })).disabled(app.settings.separateSpeakers == false)
-                    Hairline().padding(.vertical, 4)
-                    Text("File queue").font(app.font(14, .semibold))
-                    Stepper("Parallel file jobs · \(app.settings.parallelJobs ?? 1)", value: Binding(
-                        get: { app.settings.parallelJobs ?? 1 }, set: { value in app.applySettings { $0.parallelJobs = value } }), in: 1...3)
-                    Stepper("Retries per file · \(app.settings.fileRetries ?? 0)", value: Binding(
-                        get: { app.settings.fileRetries ?? 0 }, set: { value in app.applySettings { $0.fileRetries = value } }), in: 0...3)
                 }.padding(14)
-                RowDivider()
-                SettingsToggleRow(title: app.t("settings.keepSource"), subtitle: app.t("settings.keepSourceNote"), isOn: binding(\.keepSourceMedia))
             }
             Text(app.t("settings.fileHint")).font(app.font(12)).foregroundStyle(theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -265,14 +260,17 @@ struct SettingsView: View {
 
     private var languagesSection: some View {
         let langs = app.languageChoices(includeDisabled: true).filter { $0.id != "auto" }
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 16) {
+            if !langs.isEmpty {
+                Text("Enabled languages").font(app.font(17, .semibold))
+            }
             SettingsCard {
                 ForEach(Array(langs.enumerated()), id: \.element.id) { i, l in
                     if i > 0 { RowDivider() }
                     HStack(spacing: 10) {
                         CarbonIcon(name: "globe", size: 13).foregroundStyle(theme.text2)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(l.label).font(app.font(13, .medium)).foregroundStyle(theme.text)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l.label).font(app.font(14, .medium)).foregroundStyle(theme.text)
                             Text(l.id.uppercased()).font(app.font(12)).foregroundStyle(theme.text2)
                         }
                         Spacer()
@@ -285,9 +283,10 @@ struct SettingsView: View {
                         })).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(theme.accent)
                             .disabled(app.enabledLanguages.count == 1 && !app.disabledLanguages.contains(l.id))
                     }
-                    .padding(.horizontal, 14).frame(height: 44)
+                    .padding(.horizontal, 16).frame(height: 56)
                 }
             }
+            sectionHeading("Models")
             PackList(setup: false)
         }
     }
@@ -493,7 +492,6 @@ struct AboutContent: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.t("settings.developer")).font(app.font(11, .semibold)).foregroundStyle(theme.text3)
                     Text(AppInfo.developer).font(app.font(14, .semibold)).foregroundStyle(theme.text)
-                    Text(app.t("settings.role")).font(app.font(12)).foregroundStyle(theme.text2).textSelection(.enabled)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

@@ -2,6 +2,13 @@
 
 The Git tags identify source snapshots. Web and macOS have independent version numbers.
 
+## macOS 1.0.0
+
+- Organize chats in named projects. Rename projects or delete them with or without their chats.
+- Record or import from Transcribe, search within a transcript with ⌘K and edit subtitles in Studio settings.
+- Use Accurate transcription by default, copy imported media locally and press ⌘Q twice to quit.
+- Download the required speech and speaker models during first setup. The local installer is ad-hoc signed.
+
 ## macOS 1.0.0 RC1 · Carbon · 2026-12-27
 
 `macos-v1.0.0-rc.1`

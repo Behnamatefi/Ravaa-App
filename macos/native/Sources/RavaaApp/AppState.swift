@@ -252,6 +252,8 @@ final class AppState: ObservableObject {
     @Published var libraryGroupID: String?
     @Published var showNewGroup = false
     @Published var newGroupName = ""
+    @Published var editingGroup: ChatGroup?
+    @Published var deletingGroup: ChatGroup?
     @Published var collapsedGroups: Set<String> = [] {
         didSet {
             uiState.collapsedGroups = collapsedGroups
@@ -271,7 +273,7 @@ final class AppState: ObservableObject {
     }
     @Published var selectedSegmentIDs: Set<String> = []
     @Published var transcriptView: TranscriptViewMode = .edited
-    @Published var sidebarWidth: CGFloat = 212
+    @Published var sidebarWidth: CGFloat = 260
     @Published var lastCopiedKind: String? = nil
     @Published var inspectorVisible: Bool = true
     @Published var inspectorPopoverVisible: Bool = false
@@ -331,7 +333,7 @@ final class AppState: ObservableObject {
         unreadProjects = uiState.unreadProjects ?? []
         collapsedGroups = uiState.collapsedGroups ?? []
         sidebarCollapsed = uiState.sidebarCollapsed
-        sidebarWidth = CGFloat(min(320, max(180, uiState.sidebarWidth ?? 212)))
+        sidebarWidth = CGFloat(min(320, max(180, uiState.sidebarWidth ?? 260)))
         inputDevices = AudioInputDevices.list()
         exportFormat = loaded.defaultExportFormat
         exportTimestamps = loaded.exportTimestamps
@@ -554,14 +556,39 @@ final class AppState: ObservableObject {
         if let id = selectedProjectID, !projects.contains(where: { $0.id == id }) { selectedProjectID = nil }
     }
 
+    func editGroup(_ group: ChatGroup) {
+        newGroupName = group.name
+        editingGroup = group
+        showNewGroup = true
+    }
+
     func createChatGroup() {
         let name = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         do {
+            if let editingGroup {
+                try projectStore.renameChatGroup(editingGroup.id, name: name)
+                chatGroups = try projectStore.chatGroups().groups
+                self.editingGroup = nil
+                newGroupName = ""
+                return
+            }
             let group = try projectStore.createChatGroup(name: name)
             chatGroups.append(group)
             if screen == .library { libraryGroupID = nil; libraryQuery = "" }
             newGroupName = ""
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func deleteGroup(_ group: ChatGroup, includingChats: Bool) {
+        let chats = projects.filter { chatMembership[$0.id] == group.id }
+        if includingChats && !canDelete(chats) { return }
+        do {
+            try projectStore.deleteChatGroup(group.id, includingChats: includingChats)
+            if libraryGroupID == group.id { libraryGroupID = nil }
+            collapsedGroups.remove(group.id)
+            if includingChats { cleanDeletedChats(chats) }
+            refreshProjects()
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -774,24 +801,54 @@ final class AppState: ObservableObject {
         do { try projectStore.save(copy); refreshProjects(); showToast(t("studio.saved")) } catch { errorMessage = error.localizedDescription }
     }
 
-    func deleteProject(_ id: String) {
-        let media = projects.first { $0.id == id }?.mediaPath
-        do {
-            try projectStore.delete(id)
-            // Duplicated and restored projects may still own the same audio.
-            if let media, !projects.contains(where: { $0.id != id && $0.mediaPath == media }) {
-                let file = URL(fileURLWithPath: media).standardizedFileURL
-                if file.deletingLastPathComponent().path == AppPaths.mediaDir.standardizedFileURL.path,
-                   (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
-                    try? FileManager.default.removeItem(at: file)
-                }
-            }
+    private func canDelete(_ chats: [Project]) -> Bool {
+        let ids = Set(chats.map(\.id))
+        guard !chats.isEmpty else { return true }
+        guard !ids.contains(where: { speakerTokens[$0] != nil }),
+              !jobs.contains(where: { job in
+                  (job.status.isActive || job.status == .queued || job.status == .choosing) &&
+                  (job.projectID.map(ids.contains) == true || job.previous.map { ids.contains($0.id) } == true)
+              }) else {
+            errorMessage = "Finish or cancel processing before deleting these chats."
+            return false
+        }
+        if let selectedProjectID, ids.contains(selectedProjectID) { return flushSave() }
+        return true
+    }
+
+    private func cleanDeletedChats(_ chats: [Project]) {
+        let ids = Set(chats.map(\.id))
+        let paths = Set(chats.compactMap(\.mediaPath))
+        for path in paths {
+            let file = URL(fileURLWithPath: path).standardizedFileURL
+            guard file.deletingLastPathComponent().path == AppPaths.mediaDir.standardizedFileURL.path,
+                  (try? projectStore.referencesMedia(path)) == false,
+                  (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            do { try FileManager.default.removeItem(at: file) }
+            catch { errorMessage = error.localizedDescription }
+        }
+        for id in ids {
             if playback.projectID == id { playback.close() }
             unreadProjects.remove(id)
+            speakerProgress[id] = nil
             UserDefaults.standard.removeObject(forKey: "playhead." + id)
             UserDefaults.standard.removeObject(forKey: "turn." + id)
             if selectedProjectID == id { selectedProjectID = nil }
             if liveSavedProjectID == id { resetLiveState() }
+        }
+        for job in jobs where job.projectID.map(ids.contains) == true || job.previous.map({ ids.contains($0.id) }) == true {
+            removeJob(job.id)
+        }
+        backHistory.removeAll { $0.project.map(ids.contains) == true }
+        forwardHistory.removeAll { $0.project.map(ids.contains) == true }
+        if screen == .studio && selectedProjectID == nil { go(.library) }
+    }
+
+    func deleteProject(_ id: String) {
+        guard let chat = projects.first(where: { $0.id == id }), canDelete([chat]) else { return }
+        do {
+            try projectStore.delete(id)
+            cleanDeletedChats([chat])
             refreshProjects()
             showToast(t("library.deleteDone"))
         } catch { errorMessage = error.localizedDescription }
@@ -1237,7 +1294,7 @@ final class AppState: ObservableObject {
             job.previous = rerun
             job.offset = settings.subtitleOffset ?? 0
             job.parseSpeakers = separate ?? rerun?.speakers?.separationEnabled ?? settings.separateSpeakers ?? true
-            job.retries = min(3, max(0, settings.fileRetries ?? 0))
+            job.retries = 0
             job.pinned = Dictionary(uniqueKeysWithValues: installedModels.map { ($0.id, $0.meta.sha256) })
             job.cues = rerun?.cueSettings ?? settings.cueSettings
             job.preferred = Array(enabledLanguages).sorted()
@@ -1247,7 +1304,7 @@ final class AppState: ObservableObject {
             job.language = job.autoDetect ? nil : language
             job.modelId = job.autoDetect ? settings.lastModel : pickModel(forLanguage: language)
             job.quality = quality ?? mediaQuality
-            job.keepSource = rerun == nil && settings.keepSourceMedia
+            job.keepSource = rerun == nil
             jobs.append(job); added += 1
         }
         if added > 0 {
@@ -1262,7 +1319,7 @@ final class AppState: ObservableObject {
     }
 
     private func startQueueIfNeeded() {
-        let limit = min(3, max(1, settings.parallelJobs ?? 1))
+        let limit = 1
         while fileTasks.count < limit, let next = jobs.first(where: { $0.status == .queued && fileTasks[$0.id] == nil }) {
             let id = next.id
             queueProcessing = true

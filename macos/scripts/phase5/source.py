@@ -15,13 +15,13 @@ out.parent.mkdir(parents=True, exist_ok=True)
 build = b"""Ravaa for Mac 1.0.0 - Apple Silicon
 Behnam Atefi
 
-Build on an Apple Silicon Mac with Apple Command Line Tools and Rust/Cargo.
+Build on an Apple Silicon Mac with Xcode, Python 3 and Rust/Cargo.
 From this directory run scripts/phase5/package.sh. The result is a local,
 ad-hoc signed build under release/1.0.0. Pass a new output directory to
 keep multiple builds.
 
 The native sources and notices are under native/. The pinned TinyASR
-source and the five bundled model files are under vendor/tinyasr-src/.
+source is under vendor/tinyasr-src/. Models download during first setup.
 The recording patch is applied to a build copy. See ThirdParty/FFmpeg/
 for the original FFmpeg source and instructions to rebuild and relink
 the separate media reader using scripts/phase4/build-media.sh and
@@ -45,9 +45,6 @@ if (vendor / 'Cargo.lock').is_file():
 paths.add(Path('ThirdParty/FFmpeg/ffmpeg-9.1.tar.xz'))
 paths.update((vendor / 'src').rglob('*.rs'))
 paths.update((vendor / 'include').rglob('*.h'))
-paths.update(vendor / 'models' / f for f in ('fa.tzf.gz', 'en-ru-uk.tzf.gz',
-                                            'tinypar.tpar.gz', 'silero_vad.onnx.gz', 'tinylid.bin.gz'))
-
 # Never include a developer username, filesystem metadata or a link into a home directory.
 with out.open('xb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as zipped:
     with tarfile.open(fileobj=zipped, mode='w|') as archive:

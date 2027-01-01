@@ -84,7 +84,7 @@ struct LiveView: View {
             VStack(spacing: 24) {
                 WaveformCanvas(signal: .empty, mode: .standby)
                     .frame(width: 350, height: 56)
-                Text("Ready to record").font(app.font(28, .bold)).foregroundStyle(theme.text)
+                Text("Ready to Transcribe").font(app.font(28, .bold)).foregroundStyle(theme.text)
                     .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 18) {
                     Button { app.beginNewLiveRecording() } label: {

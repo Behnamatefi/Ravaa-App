@@ -109,7 +109,7 @@ extension AppState {
             requestedLanguage: language,
             candidates: languageCandidates(for: model, preferred: Array(enabledLanguages).sorted()),
             language: language == "auto" ? fallback?.model?.langs.first?.code ?? "fa" : language,
-            model: model, quality: liveQuality, lowCPU: settings.liveLowCpu, cues: settings.cueSettings)
+            model: model, quality: liveQuality, lowCPU: false, cues: settings.cueSettings)
         current.options?.twoSpeakers = speakerCount == 2
         current.options?.speakerCount = speakerCount == 0 ? nil : speakerCount
         current.options?.separateSpeakers = settings.separateSpeakers ?? true

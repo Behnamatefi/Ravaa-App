@@ -6,7 +6,11 @@ The captures use [Google FLEURS test speech](../web/tests/fixtures/audio/README.
 
 ## macOS
 
-Carbon 1.0.0 RC1 includes the final recording waveform, Ink illustrations and app icon. The installer image shows a locally built DMG.
+The first row shows the current Mac interface. The remaining macOS images document the earlier RC1 build, including the original installer layout.
+
+| Transcribe | Projects |
+| --- | --- |
+| ![Recording and import controls](screenshots/macos/transcribe-light.png) | ![A project in the library and sidebar](screenshots/macos/projects-light.png) |
 
 ### Live Recording
 

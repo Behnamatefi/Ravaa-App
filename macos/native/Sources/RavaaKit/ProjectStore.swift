@@ -159,6 +159,27 @@ public final class ProjectStore: @unchecked Sendable {
         return group
     }
 
+    public func renameChatGroup(_ id: String, name: String) throws {
+        try writeGroup("UPDATE chat_groups SET name = ?2 WHERE id = ?1", id: id, value: name)
+    }
+
+    public func deleteChatGroup(_ id: String, includingChats: Bool) throws {
+        try queue.sync {
+            let h = try openLocked()
+            try exec(h, "BEGIN IMMEDIATE")
+            do {
+                if includingChats {
+                    try groupStatement(h, "DELETE FROM projects WHERE id IN (SELECT chat_id FROM chat_membership WHERE group_id = ?)", id: id, value: nil)
+                }
+                try groupStatement(h, "DELETE FROM chat_groups WHERE id = ?", id: id, value: nil)
+                try exec(h, "COMMIT")
+            } catch {
+                try? exec(h, "ROLLBACK")
+                throw error
+            }
+        }
+    }
+
     public func moveChat(_ id: String, to groupID: String?) throws {
         if let groupID {
             try writeGroup("INSERT OR REPLACE INTO chat_membership(chat_id, group_id) VALUES(?, ?)", id: id, value: groupID)
@@ -168,18 +189,19 @@ public final class ProjectStore: @unchecked Sendable {
     }
 
     private func writeGroup(_ sql: String, id: String, value: String?) throws {
-        try queue.sync {
-            let h = try openLocked()
-            var statement: OpaquePointer?
-            guard sqlite3_prepare_v2(h, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
-                throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
-            }
-            defer { sqlite3_finalize(statement) }
-            bindText(statement, 1, id)
-            if let value { bindText(statement, 2, value) }
-            guard sqlite3_step(statement) == SQLITE_DONE else {
-                throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
-            }
+        try queue.sync { try groupStatement(openLocked(), sql, id: id, value: value) }
+    }
+
+    private func groupStatement(_ h: OpaquePointer, _ sql: String, id: String, value: String?) throws {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(h, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
+        }
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, id)
+        if let value { bindText(statement, 2, value) }
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
         }
     }
 

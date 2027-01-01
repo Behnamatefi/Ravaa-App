@@ -7,7 +7,7 @@ public enum StudioLayout {
     public static let modelsInspectorMinWidth: CGFloat = 680
     public static let sidebarMinWidth: CGFloat = 180
     public static let sidebarMaxWidth: CGFloat = 320
-    public static let sidebarDefaultWidth: CGFloat = 212
+    public static let sidebarDefaultWidth: CGFloat = 260
     public static let sidebarCollapsedWidth: CGFloat = 60
 
     public static func clampedSidebarWidth(_ width: CGFloat) -> CGFloat {

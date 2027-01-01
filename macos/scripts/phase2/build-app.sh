@@ -96,8 +96,7 @@ xcrun actool "$RES/Ravaa.icon" --compile "$ICON_OUTPUT" --platform macosx \
 cp "$ICON_OUTPUT/Assets.car" "$APP/Contents/Resources/"
 cp "$RES/Ravaa.icns" "$RES/Ravaa-Light.png" "$RES/Ravaa-Dark.png" "$APP/Contents/Resources/"
 
-# Engine assets shipped compressed: Persian v2 and English/Russian/Ukrainian packs plus helpers
-# These are now installed into Application Support by the shared setup service.
+# First launch downloads verified models into Application Support.
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

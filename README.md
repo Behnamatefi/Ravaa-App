@@ -15,9 +15,11 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-![Transcript Studio on macOS with English subtitle cues, the selected audio track and playback waveform](docs/screenshots/macos/studio-light.png)
+![Ravaa for Mac with recording and file import controls](docs/screenshots/macos/transcribe-light.png)
 
 ## Overview
+
+On Mac, use the plus button in the sidebar or New project in Library to group chats. Drag chats onto a project or use Move to project. Deleting a project can keep its chats or delete them with their unshared local media copies. Press ⌘K to search and press ⌘Q twice to quit.
 
 Record an interview or import a file, choose the spoken language, then listen back as you correct the transcript. Ravaa keeps the original words alongside your edits. Speech recognition runs on your device, including when you work offline.
 
@@ -28,14 +30,14 @@ Record an interview or import a file, choose the spoken language, then listen ba
 
 ## Editions
 
-| | macOS 1.0.0 RC1 · Carbon | Web 2.0.0 · Graphite |
+| | macOS 1.0.0 | Web 2.0.0 · Graphite |
 | --- | --- | --- |
 | Engine | Native arm64 library | WebAssembly in workers |
 | Recording | Input selection, live waveform and recovery after interruption | Live waveform, optional second pass and WAV download |
 | Media | AVFoundation and a bundled audio reader | Web Audio and ffmpeg.wasm, with video preview for playable formats |
 | Editing | Transcript Studio, waveform, cue inspector and copy profiles | Transcript editor, subtitle cues and video overlay |
 | Storage | SQLite library and local media files | IndexedDB and optional browser file storage |
-| Offline setup | Two packs included in the app | Cache the app and install packs before disconnecting |
+| Offline setup | Download required packs during setup | Cache the app and install packs before disconnecting |
 
 [Web 1.0.0](CHANGELOG.md) is preserved as the historical `web-v1.0.0` source tag.
 
@@ -50,16 +52,16 @@ cd Ravaa-App
 
 ### macOS
 
-The app targets **Apple Silicon** and macOS 14 or later. To build it, install Apple Command Line Tools with Swift, Rust with support for the 2024 edition, Cargo, Python 3.9 or later and curl. See the [tested toolchain](docs/BUILDING.md).
+The app targets **Apple Silicon** and macOS 14 or later. To build it, install Xcode with the macOS SDK and actool, Rust with support for the 2024 edition, Cargo, Python 3.9 or later and curl. See the [tested toolchain](docs/BUILDING.md).
 
 ```sh
 python3 scripts/sync-dependencies.py macos
 macos/scripts/phase5/package.sh
 ```
 
-Build the macOS app using the [build guide](docs/BUILDING.md). On first launch, download the required models. The English pack includes Persian. Persian v2 is optional. Grant microphone access for live recording.
+Open the DMG in `macos/release/1.0.0/` and drag Ravaa to Applications. On first launch, download Core, Community-1 and English. The English pack includes Persian. Persian v2 is optional. Grant microphone access for live recording.
 
-**Signing** · RC1 uses an ad-hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper rejected a quarantined test copy and may block launch. See [Apple’s guidance](https://support.apple.com/en-us/102445) before opening software from outside the App Store.
+**Signing** · The local build uses an ad-hoc signature. It has no Developer ID signature or Apple notarization. Gatekeeper may block launch on another Mac. See [Apple’s guidance](https://support.apple.com/en-us/102445) before opening software from outside the App Store.
 
 ### Web
 

@@ -120,7 +120,7 @@ struct PackList: View {
     var body: some View {
         let selected = app.starterSelection.intersection(ids)
         let total = selected.reduce(0) { $0 + Starter.bytes($1) }
-        VStack(alignment: .leading, spacing: setup ? 5 : 12) {
+        VStack(alignment: .leading, spacing: setup ? 5 : 16) {
             if setup {
                 HStack {
                     Text("Download Starter Models").font(.title2.bold())
@@ -146,7 +146,7 @@ struct PackList: View {
                     search.isEmpty || (name(id) + " " + id).localizedCaseInsensitiveContains(search) || app.catalogModel(id)?.langs.contains(where: { $0.native.localizedCaseInsensitiveContains(search) }) == true)
                 }
                 if !required || !group.isEmpty {
-                    Text(required ? "Required" : "Optional").font(.headline).padding(.top, 4)
+                    Text(required ? "Required" : "Optional").font(app.font(setup ? 14 : 16, .semibold)).padding(.top, setup ? 4 : 12)
                     if !required {
                         TextField("Search models and languages", text: $search).textFieldStyle(.roundedBorder)
                     }

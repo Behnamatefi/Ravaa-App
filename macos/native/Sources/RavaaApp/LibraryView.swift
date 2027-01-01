@@ -26,8 +26,13 @@ struct LibraryView: View {
                         }
                         topTitle
                         Spacer(minLength: 8)
-                        Button("New project") { app.showNewGroup = true }
-                            .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
+                        if let group = app.chatGroups.first(where: { $0.id == app.libraryGroupID }) {
+                            Menu { GroupActions(group: group) } label: { Image(systemName: "ellipsis") }
+                                .menuStyle(.borderlessButton).fixedSize()
+                        } else {
+                            Button("New project") { app.showNewGroup = true }
+                                .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
+                        }
                         CarbonSearchField(placeholder: app.t("common.search"), text: _app.projectedValue.libraryQuery, width: min(240, width * 0.3))
                         sortMenu
                 }
@@ -111,6 +116,7 @@ struct LibraryView: View {
                                 .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(theme.hairlineStrong))
                         }
                         .buttonStyle(.plain).carbonHover(radius: 11).chatDestination(group.id)
+                        .contextMenu { GroupActions(group: group) }
                     }
                 }
                 ForEach(list) { p in ProjectGridCell(project: p) }
@@ -268,6 +274,16 @@ private struct ProjectGridCell: View {
         .accessibilityAction { app.openProject(project.id) }
         .contextMenu { ProjectActions(project: project) }
         .draggable(project.id)
+    }
+}
+
+struct GroupActions: View {
+    @EnvironmentObject private var app: AppState
+    let group: ChatGroup
+
+    var body: some View {
+        Button("Rename project") { app.editGroup(group) }
+        Button("Delete project…", role: .destructive) { app.deletingGroup = group }
     }
 }
 

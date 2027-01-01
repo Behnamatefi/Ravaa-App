@@ -99,11 +99,19 @@ struct RootView: View {
         .sheet(isPresented: _app.projectedValue.exportSheet) {
             ExportSheet().environmentObject(app).environment(\.theme, theme).environment(\.layoutDirection, app.isRTL ? .rightToLeft : .leftToRight)
         }
-        .alert("New project", isPresented: _app.projectedValue.showNewGroup) {
+        .alert(app.editingGroup == nil ? "New project" : "Rename project", isPresented: _app.projectedValue.showNewGroup) {
             TextField("Project name", text: _app.projectedValue.newGroupName)
-            Button("Cancel", role: .cancel) { app.newGroupName = "" }
-            Button("Create") { app.createChatGroup() }
+            Button("Cancel", role: .cancel) { app.newGroupName = ""; app.editingGroup = nil }
+            Button(app.editingGroup == nil ? "Create" : "Save") { app.createChatGroup() }
                 .disabled(app.newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .alert("Delete project?", isPresented: Binding(get: { app.deletingGroup != nil },
+            set: { if !$0 { app.deletingGroup = nil } }), presenting: app.deletingGroup) { group in
+            Button("Delete project only") { app.deleteGroup(group, includingChats: false) }
+            Button("Delete project and chats", role: .destructive) { app.deleteGroup(group, includingChats: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { group in
+            Text("Keep the chats in Chats, or permanently delete them and their unshared local media copies. Original files are kept.")
         }
         .alert(app.tOr("common.errorTitle", "Something went wrong", "مشکلی پیش آمد"), isPresented: Binding(get: { app.errorMessage != nil }, set: { if !$0 { app.errorMessage = nil } })) {
             Button(app.t("common.done")) { app.errorMessage = nil }
@@ -227,8 +235,10 @@ struct SidebarView: View {
                     HStack {
                         Text("Projects").font(app.font(12, .semibold)).foregroundStyle(theme.text2)
                         Spacer()
-                        Button("New project", systemImage: "plus") { app.showNewGroup = true }
+                        if app.screen != .library || app.libraryGroupID == nil {
+                            Button("New project", systemImage: "plus") { app.showNewGroup = true }
                             .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle(size: 24)).help("New project")
+                        }
                     }.padding(.horizontal, 18)
                     let chats = Dictionary(grouping: app.sidebarProjects) { app.chatMembership[$0.id] }
                     ForEach(app.chatGroups) { group in
@@ -245,6 +255,7 @@ struct SidebarView: View {
                         }
                         .buttonStyle(.plain).carbonHover()
                         .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
+                        .contextMenu { GroupActions(group: group) }
                         .chatDestination(group.id).padding(.horizontal, 10)
                         if !collapsed {
                             ForEach(chats[group.id] ?? []) { project in
@@ -400,7 +411,7 @@ struct SidebarResizeHandle: View {
                     app.setSidebarWidth(app.sidebarWidth, persist: true)
                 }
         )
-        .onTapGesture(count: 2) { app.setSidebarWidth(212, persist: true) }
+        .onTapGesture(count: 2) { app.setSidebarWidth(260, persist: true) }
         .accessibilityElement()
         .accessibilityLabel(app.tOr("nav.resize", "Resize sidebar", "تغییر اندازهٔ نوار کناری"))
         .accessibilityValue(app.num(Int(app.sidebarWidth)))

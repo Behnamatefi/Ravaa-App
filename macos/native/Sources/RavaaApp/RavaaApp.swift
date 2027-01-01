@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var sharedState: AppState?
     private var pendingURLs: [URL] = []
     private var studioKeys: Any?
+    private var lastQuitKey: TimeInterval?
     private var iconObserver: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -69,11 +70,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The text view can consume shortcuts before SwiftUI receives the menu command.
         studioKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let handled = MainActor.assumeIsolated {
+                let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+                let letter = event.charactersIgnoringModifiers?.lowercased()
+                if modifiers == .command && (letter == "q" || event.keyCode == 12) {
+                    guard !event.isARepeat else { return true }
+                    if let last = self.lastQuitKey, event.timestamp - last < 1.2 {
+                        self.lastQuitKey = nil
+                        NSApp.terminate(nil)
+                    } else {
+                        self.lastQuitKey = event.timestamp
+                        Self.sharedState?.showToast("Press ⌘Q again to quit")
+                    }
+                    return true
+                }
+                self.lastQuitKey = nil
                 guard let app = Self.sharedState, !app.showSettings, !app.showSearch,
                       let window = event.window, window === app.documentWindow,
                       window.attachedSheet == nil else { return false }
-                let keys = event.modifierFlags.intersection([.command, .shift, .control, .option])
-                let key = event.charactersIgnoringModifiers?.lowercased()
+                let keys = modifiers
+                let key = letter
                 if keys == .command && (key == "k" || event.keyCode == 40) {
                     app.showSearch = true
                     return true

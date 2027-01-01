@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Verify a standalone --release bundle."""
-import gzip
 import hashlib
 import json
 import plistlib
@@ -65,8 +64,6 @@ def audit(bundle):
     for token in excluded:
         assert token not in main, token
     assert digest(contents / 'Helpers/RavaaMedia') == digest(libs / 'RavaaMedia')
-    assert sorted(p.name for p in files(res / 'Models')) == [
-        'en-ru-uk.tzf.gz', 'fa.tzf.gz', 'silero_vad.onnx.gz', 'tinylid.bin.gz', 'tinypar.tpar.gz']
     icon = res / 'Ravaa.icns'
     assert info['CFBundleIconFile'] == info['CFBundleIconName'] == icon.stem
     assert digest(icon) == digest(root / 'native/Resources/Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1'
@@ -76,7 +73,7 @@ def audit(bundle):
     assert locales['en'].keys() == locales['fa'].keys() and all(v.strip() for m in locales.values() for v in m.values())
     verify_distribution(contents, res, macho)
     return dict(identifier=info['CFBundleIdentifier'], logicalBytes=size(bundle), allocatedKiB=int(tool('du', '-sk', bundle).split()[0]),
-                strictSignature='ad hoc', developmentTools=False, modelBytes=size(res / 'Models'),
+                strictSignature='ad hoc', developmentTools=False, modelBytes=0,
                 legalBytes=size(res / 'legal'), iconICNS=digest(icon),
                 strings={k:len(v) for k,v in locales.items()}, binaries=[inspect(p) for p in sorted(macho)])
 
@@ -98,21 +95,6 @@ def verify_distribution(contents, res, macho):
     for name in ['catalog.json', 'Localizable.json']:
         expected.add(res / name)
         assert digest(res / name) == digest(kit / name)
-    catalog = json.loads((res / 'catalog.json').read_text())
-    models = {m['gzFile']: (m['sha256'], m['upstreamGzSha256']) for m in catalog['models'] if m['id'] in ('fa', 'en-ru-uk')}
-    models.update({m['gzFile']: (m['rawSha256'], m['gzSha256']) for m in catalog['helperAssets'].values()})
-    assert len(models) == 5
-    for filename, (raw, upstream) in models.items():
-        model = res / 'Models' / filename
-        expected.add(model)
-        # The approved Persian v2 gzip includes a ten-byte fa-v2.tzf name
-        # field. Pin both known containers and always verify the decoded model.
-        allowed = {upstream}
-        if filename == 'fa.tzf.gz':
-            allowed.add('aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514')
-        assert digest(model) in allowed, filename
-        with gzip.open(model) as f:
-            assert hashlib.sha256(f.read()).hexdigest() == raw, filename
     actual = set(files(contents.parent))
     assert actual == expected, actual ^ expected
     for path in actual:

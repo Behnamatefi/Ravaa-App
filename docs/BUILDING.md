@@ -8,7 +8,7 @@ Run the commands from the repository root unless a step changes directories. A r
 | Web | Node.js 22.12 or newer and npm | Node.js 26.10.0, npm 11.19.1, Chromium via Playwright 1.66.1 |
 | Mac | Apple Silicon, Apple Command Line Tools with SwiftPM, Rust 2024 edition and Cargo | Swift 6.4.4, Rust 1.99.1, arm64, macOS 14 deployment target |
 
-The Swift package declares tools version 5.10. The deployment target and manifest version do not establish that every older OS and toolchain combination has been tested. On a new Mac, use `xcode-select --install` for the Apple tools and install [Rust](https://rustup.rs/) with its default native toolchain. Check `xcrun --find SetFile` and `cargo --version` before packaging.
+The Swift package declares tools version 5.10. The deployment target and manifest version do not establish that every older OS and toolchain combination has been tested. Install Xcode with the macOS SDK and Icon Composer support, select its developer directory and install [Rust](https://rustup.rs/) with its default native toolchain. Check `xcrun --find actool`, `xcrun --find SetFile` and `cargo --version` before packaging.
 
 ## Dependencies
 
@@ -61,7 +61,7 @@ macos/scripts/phase5/package.sh
 (cd macos/release/1.0.0 && shasum -a 256 -c SHA256SUMS)
 ```
 
-The script builds Rust and the media reader, compiles Swift in release mode, assembles and ad-hoc signs the app, audits the bundle and verifies a local DMG. It refuses to overwrite an existing destination. Pass a new directory as the sole argument for another build. See [release and signing notes](RELEASING.md).
+The script compiles the icon with actool, builds Rust and the media reader, compiles Swift in release mode, assembles and ad-hoc signs the app, audits the bundle and verifies a local DMG. It refuses to overwrite an existing destination. Pass a new directory as the sole argument for another build. See [release and signing notes](RELEASING.md).
 
 ### Development and regression tests
 
