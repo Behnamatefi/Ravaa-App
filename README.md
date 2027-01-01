@@ -1,40 +1,44 @@
-<p align="center"><img src="docs/icon.png" width="112" alt="Ravaa"></p>
+<p align="center"><img src="docs/icon.png" width="100" alt="Ravaa"></p>
 
-# Ravaa for Mac
+<h1 align="center">Ravaa for Mac</h1>
 
-[فارسی](README.fa.md) · [License](LICENSE) · [Credits](NOTICE)
+<p align="center">Turn recordings, audio and video into editable transcripts and subtitles.</p>
 
-Record or import audio and video, identify speakers, edit transcripts and export subtitles. Ravaa processes speech on your Mac. After setup, you can work offline.
+<p align="center"><a href="https://github.com/Behnamatefi/Ravaa-App/releases/download/v1.0.0/Ravaa-App-1.0.0-arm64.dmg"><img src="docs/download.png" width="272" alt="Download Ravaa for Mac (.dmg)"></a></p>
 
-## Install
+<p align="center"><a href="https://github.com/Behnamatefi/Ravaa-App/releases/download/v1.0.0/Ravaa-App-1.0.0-arm64.dmg">Download DMG</a> · <a href="https://github.com/Behnamatefi/Ravaa-App/releases/latest">Releases</a> · <a href="README.fa.md">فارسی</a></p>
 
-**Apple Silicon · macOS 14 or later**
+## Install Ravaa
 
-To build the installer, install Xcode, Rust with Cargo, Python 3 and curl. From the repository root, run:
+**Apple silicon Mac · macOS 14 or later**
 
-```sh
-python3 scripts/sync-dependencies.py macos
-macos/scripts/phase5/package.sh
-```
+1. Click **Download for Mac** above. Open **Ravaa-App-1.0.0-arm64.dmg** in Downloads.
+2. Drag **Ravaa** into **Applications**, then open Ravaa from Applications.
+3. On first launch, connect to the internet and download the required models. Allow microphone access if you want to record.
 
-Open the DMG in `macos/release/1.0.0/` and drag Ravaa to Applications. If you already have the DMG, start here. The local installer uses ad-hoc signing. Gatekeeper may block it on another Mac.
+The installer is locally signed without Apple notarization. macOS may block it on another Mac.
 
-On first launch, connect to the internet and download Core, Community-1 and English. The English pack also supports Persian. Grant microphone access for live recording.
+## Features
 
-## Inside Ravaa
+| Feature | What you can do |
+| --- | --- |
+| Live recording | Choose a microphone, pause and resume, and recover interrupted recordings. |
+| File import | Drag in audio or video, including WAV, MP3, M4A, FLAC, MP4, MOV and MKV. |
+| Languages | Transcribe English and Persian with the starter pack. Add more languages in Settings → Languages & Models. |
+| Speakers | Detect speakers automatically, set a speaker count and rename speakers across a transcript. |
+| Transcript Studio | Edit text, follow playback word by word and search within a file or across your library with ⌘K. |
+| Projects | Organize transcripts by dragging chats into named projects. |
+| Export | Save TXT, Markdown, JSON or CSV. Edit and export subtitles as SRT, WebVTT or SBV. |
+| Privacy | Speech processing runs on your Mac. Work offline after downloading models. |
 
-**Transcribe** · Start recording or add files. Choose a language, accuracy and speaker count.
+## Screenshots
 
-![Transcribe with recording and file import controls](docs/screenshots/transcribe-light.png)
+![Start a recording or add files](docs/screenshots/transcribe-light.png)
 
-**Library** · Create a project and drag chats into it.
+![Organize chats into projects](docs/screenshots/projects-light.png)
 
-![A project in the sidebar and library](docs/screenshots/projects-light.png)
+![Edit a transcript in Studio](docs/screenshots/studio-dark.png)
 
-**Studio** · Edit text, rename speakers and search with ⌘K. Open Settings → Editor to edit subtitles. Press ⌘Q twice to quit.
+[GPL-3.0-or-later](LICENSE) · [Component notices](NOTICE) · [Build from source](BUILD.md)
 
-![Transcript Studio with speaker names and timestamps](docs/screenshots/studio-dark.png)
-
-## License
-
-Ravaa is open source under [GPL-3.0-or-later](LICENSE). It builds on the work of AmirMohammad Fallah and contributors and uses [TinyASR](https://github.com/dkaraush/tinyasr). Component licenses are listed in [NOTICE](NOTICE).
+<sub>Ravaa builds on Goftar. Thanks to its developer, AmirMohammad Fallah.</sub>

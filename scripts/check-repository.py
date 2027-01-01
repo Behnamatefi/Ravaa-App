@@ -83,7 +83,7 @@ def resources(files):
     for name in ('Ravaa-Light.png', 'Ravaa-Dark.png', 'Ravaa.icon/Assets/Knot.png'):
         require((RES / name).read_bytes()[:8] == b'\x89PNG\r\n\x1a\n', name)
     require(sha(RES / 'Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1', 'icon')
-    require(sha(MAC / 'scripts/phase5/background.tiff') == 'ca5104b40fb3767578f32853d073c3d009f5845760dce97b3fd3da2fcb2645e9', 'DMG art')
+    require(sha(MAC / 'scripts/phase5/background.tiff') == '16be073699f2049097503527e34a0080dd72e02b0c81e5bf5e0a0b0a50e73254', 'DMG art')
     for copy in (RES / 'legal/LICENSE.txt', RES / 'legal/TinyASR-LICENSE.txt'):
         require(sha(copy) == sha(ROOT / 'LICENSE'), copy)
     strings = read(KIT / 'Localizable.json')

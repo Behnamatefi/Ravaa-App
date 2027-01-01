@@ -36,7 +36,7 @@ RAVAA_REVIEW=0 RAVAA_BUILD_CONFIG=release "$root/scripts/phase2/build-app.sh" --
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 cd "$root"
 python3 -I scripts/phase4/bundle-audit.py --release "$app" > "$work/audit.json"
-echo 'ca5104b40fb3767578f32853d073c3d009f5845760dce97b3fd3da2fcb2645e9  scripts/phase5/background.tiff' | shasum -a 256 -c -
+echo '16be073699f2049097503527e34a0080dd72e02b0c81e5bf5e0a0b0a50e73254  scripts/phase5/background.tiff' | shasum -a 256 -c -
 
 # Avoid copying Finder metadata, host bookmarks, ACLs or resource forks from
 # the development Mac. The two code signatures are embedded in Mach-O files.
