@@ -11,7 +11,7 @@ esac
 WORK="$ROOT/build/phase4.1"
 mkdir -p "$WORK"
 APP="${RAVAA_TEST_APP:-$WORK/Ravaa.app}/Contents/MacOS/RavaaApp"
-export RAVAA_FIXTURE_DIR="${RAVAA_FIXTURES:-$ROOT/../web/tests/fixtures}"
+export RAVAA_FIXTURE_DIR="${RAVAA_FIXTURES:-$ROOT/tests/fixtures}"
 export RAVAA_TEST_MEDIA="$ROOT/build/phase4/fixtures"
 RAVAA_SUPPORT_DIR="$(mktemp -d "$WORK/gui-$MODE.XXXXXX")"
 export RAVAA_SUPPORT_DIR

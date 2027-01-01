@@ -3,7 +3,7 @@
 # in this directory goes into the application or the review package.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-FIX="${RAVAA_FIXTURES:-$ROOT/../web/tests/fixtures}"
+FIX="${RAVAA_FIXTURES:-$ROOT/tests/fixtures}"
 OUT="$ROOT/build/phase4/fixtures"
 mkdir -p "$OUT"
 cd "$OUT"

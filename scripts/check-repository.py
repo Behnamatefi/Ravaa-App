@@ -8,7 +8,6 @@ import subprocess
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-WEB = ROOT / 'web'
 MAC = ROOT / 'macos'
 RES = MAC / 'native/Resources'
 KIT = MAC / 'native/Sources/RavaaKit/Resources'
@@ -64,7 +63,7 @@ def docs(files):
                 text = target.read_text(encoding='utf-8')
                 headings = re.findall(r'^#+ (.+)$', text, flags=re.M)
                 require(url.fragment in {h.lower().replace(' ', '-') for h in headings}, link)
-            if page.name == 'SCREENSHOTS.md':
+            if page.name == 'README.md':
                 references.add(target)
             count += 1
     images = {p for p in files if ROOT / 'docs/screenshots' in p.parents}
@@ -75,8 +74,8 @@ def docs(files):
 
 
 def resources(files):
-    reference = read(WEB / 'tests/fixtures/manifest.json')
-    clips = {WEB / 'tests/fixtures/audio' / r['file']: r['sha256'] for r in reference['items']}
+    reference = read(MAC / 'tests/fixtures/manifest.json')
+    clips = {MAC / 'tests/fixtures/audio' / r['file']: r['sha256'] for r in reference['items']}
     require(reference['source'] == 'google/fleurs' and reference['license'] == 'CC-BY-4.0', 'fixtures')
     require(len(clips) == 4 and set(clips) == {p for p in files if p.suffix == '.wav'}, 'audio inventory')
     for clip, digest in clips.items():
@@ -85,15 +84,13 @@ def resources(files):
         require((RES / name).read_bytes()[:8] == b'\x89PNG\r\n\x1a\n', name)
     require(sha(RES / 'Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1', 'icon')
     require(sha(MAC / 'scripts/phase5/background.tiff') == 'ca5104b40fb3767578f32853d073c3d009f5845760dce97b3fd3da2fcb2645e9', 'DMG art')
-    require(sha(WEB / 'NOTICE') == sha(WEB / 'public/legal/NOTICE.txt'), 'web notices')
-    for copy in (WEB / 'LICENSE', WEB / 'public/legal/LICENSE.txt', RES / 'legal/LICENSE.txt',
-                 RES / 'legal/TinyASR-LICENSE.txt'):
+    for copy in (RES / 'legal/LICENSE.txt', RES / 'legal/TinyASR-LICENSE.txt'):
         require(sha(copy) == sha(ROOT / 'LICENSE'), copy)
     strings = read(KIT / 'Localizable.json')
     require(strings['en'].keys() == strings['fa'].keys(), 'Mac translations')
-    probe = read(WEB / 'upstream/probe.json')
+    probe = read(MAC / 'upstream/probe.json')
     native = read(KIT / 'catalog.json')
-    lock = read(WEB / 'upstream/tinyasr.lock.json')
+    lock = read(MAC / 'upstream/tinyasr.lock.json')
     require(probe['tinyasr'] == native['upstream'] and lock['revision'] == probe['tinyasr']['commit'], 'engine')
     require({m['id'] for m in native['models']} == probe['models'].keys(), 'pack IDs')
     for pack in native['models']:

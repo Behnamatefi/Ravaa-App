@@ -11,7 +11,7 @@ trap 'rm -rf -- "$TEMP"' EXIT
 LIB="$ROOT/native/.build/release"
 MAP="$ROOT/native/.build/out/Intermediates.noindex/GeneratedModuleMaps/CTinyASR.modulemap"
 if [ ! -s "$LIB/RavaaKit.o" ] || [ ! -s "$MAP" ]; then
-    echo "This clock probe needs the Swift 6.4 release products described in ../docs/BUILDING.md." >&2
+    echo "This clock probe needs the Swift 6.4 release products described in ../README.md." >&2
     exit 1
 fi
 
@@ -30,7 +30,7 @@ swiftc -parse-as-library -j 4 -module-name ReviewControlCheck -D RAVAA_REVIEW -D
 ditto "$LIB/RavaaApp_RavaaKit.bundle" "$TEMP/RavaaApp_RavaaKit.bundle"
 
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-export RAVAA_FIXTURE_DIR="${RAVAA_FIXTURES:-$ROOT/../web/tests/fixtures}"
+export RAVAA_FIXTURE_DIR="${RAVAA_FIXTURES:-$ROOT/tests/fixtures}"
 export RAVAA_SUPPORT_DIR="$TEMP/Library" HOME="$TEMP/Home" CFFIXED_USER_HOME="$TEMP/Home" TMPDIR="$TEMP/Tmp"
 mkdir -p "$RAVAA_SUPPORT_DIR" "$HOME" "$TMPDIR"
 sandbox-exec -f scripts/phase4/offline.sb "$TEMP/check" -ApplePersistenceIgnoreState YES \

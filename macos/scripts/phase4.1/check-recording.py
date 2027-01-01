@@ -19,7 +19,7 @@ work = root / 'build/phase4.1'
 exe = work / 'qa/check'
 app = work / 'Ravaa.app/Contents/MacOS/RavaaApp'
 sandbox = ['/usr/bin/sandbox-exec', '-f', root / 'scripts/phase4/offline.sb']
-fixtures = Path(os.environ.get('RAVAA_FIXTURES', root.parent / 'web/tests/fixtures'))
+fixtures = Path(os.environ.get('RAVAA_FIXTURES', root / 'tests/fixtures'))
 results = []
 parser = argparse.ArgumentParser()
 parser.add_argument('--long', action='store_true', help='Also run accelerated live capture for two hours of fixture audio')

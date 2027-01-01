@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 mkdir -p build/phase4.1
-FIXTURES="${RAVAA_FIXTURES:-$ROOT/../web/tests/fixtures}"
+FIXTURES="${RAVAA_FIXTURES:-$ROOT/tests/fixtures}"
 if [ -d "$ROOT/build/community/pack" ]; then
   export RAVAA_TEST_COMMUNITY="$ROOT/build/community/pack"
 fi

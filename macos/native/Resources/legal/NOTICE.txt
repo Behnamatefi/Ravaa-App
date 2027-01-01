@@ -15,7 +15,7 @@ ANY WARRANTY, including the implied warranties of MERCHANTABILITY and
 FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.txt for the full license.
 
 The companion Ravaa-App-1.0.0-source.tar.gz archive contains the Mac
-source, build scripts, pinned engine source, patch, bundled model files,
+source, build scripts, pinned engine source, patch,
 media reader and FFmpeg sources. Make it available alongside the installer.
 
 TinyASR

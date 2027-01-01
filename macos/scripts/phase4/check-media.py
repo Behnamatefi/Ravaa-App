@@ -6,7 +6,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 work = root / 'build/phase4'
 fixtures = work / 'fixtures'
-original = root.parent / 'web/tests/fixtures'
+original = root / 'tests/fixtures'
 bench = root / 'native/.build/release/ravaa-bench'
 command = ['/usr/bin/sandbox-exec', '-f', root / 'scripts/phase4/offline.sb', bench]
 session = tempfile.TemporaryDirectory(dir=work, prefix='media-check-')
