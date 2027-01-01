@@ -68,7 +68,7 @@ def audit(bundle):
     assert sorted(p.name for p in files(res / 'Models')) == [
         'en-ru-uk.tzf.gz', 'fa.tzf.gz', 'silero_vad.onnx.gz', 'tinylid.bin.gz', 'tinypar.tpar.gz']
     icon = res / 'Ravaa.icns'
-    assert info['CFBundleIconFile'] == icon.name
+    assert info['CFBundleIconFile'] == info['CFBundleIconName'] == icon.stem
     assert digest(icon) == digest(root / 'native/Resources/Ravaa.icns') == 'ef293ff90395126f738fb309eafa7d3e3f0c3571d88773cd1e9396db5f53baf1'
     for p in (root / 'native/Resources/legal').glob('*.txt'):
         assert digest(res / 'legal' / p.name) == digest(p)
@@ -86,6 +86,10 @@ def verify_distribution(contents, res, macho):
     inputs = root / 'native/Resources'
     kit = root / 'native/Sources/RavaaKit/Resources'
     expected = macho | {contents / 'Info.plist', contents / '_CodeSignature/CodeResources', res / 'Ravaa.icns'}
+    expected.add(res / 'Assets.car')
+    for name in ('Ravaa-Light.png', 'Ravaa-Dark.png'):
+        expected.add(res / name)
+        assert digest(res / name) == digest(inputs / name)
     for src, dst in [(inputs / 'legal', res / 'legal'), (inputs / 'Fonts', res / 'Fonts')]:
         for p in src.iterdir():
             if p.suffix in ('.txt', '.ttf'):

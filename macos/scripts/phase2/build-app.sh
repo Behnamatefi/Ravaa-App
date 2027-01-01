@@ -87,8 +87,14 @@ cp "$RES/Fonts/"*-OFL.txt "$APP/Contents/Resources/Fonts/"
 # Licence and attribution texts
 cp "$RES/legal/"*.txt "$APP/Contents/Resources/legal/"
 
-# Preserve all ten supplied representations, including the tuned small sizes.
-cp "$RES/Ravaa.icns" "$APP/Contents/Resources/Ravaa.icns"
+# Compile the native appearance variants and retain the legacy icon for older systems.
+ICON_OUTPUT="$(mktemp -d)"
+trap 'rm -rf "$ICON_OUTPUT"' EXIT
+xcrun actool "$RES/Ravaa.icon" --compile "$ICON_OUTPUT" --platform macosx \
+  --minimum-deployment-target 14.0 --app-icon Ravaa --target-device mac \
+  --output-partial-info-plist "$ICON_OUTPUT/Info.plist" --output-format human-readable-text
+cp "$ICON_OUTPUT/Assets.car" "$APP/Contents/Resources/"
+cp "$RES/Ravaa.icns" "$RES/Ravaa-Light.png" "$RES/Ravaa-Dark.png" "$APP/Contents/Resources/"
 
 # Engine assets shipped compressed: Persian v2 and English/Russian/Ukrainian packs plus helpers
 # These are now installed into Application Support by the shared setup service.
@@ -101,8 +107,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>RavaaApp</string>
+  <key>CFBundleIconName</key>
+  <string>Ravaa</string>
   <key>CFBundleIconFile</key>
-  <string>Ravaa.icns</string>
+  <string>Ravaa</string>
   <key>CFBundleIdentifier</key>
   <string>com.ravaa.mac</string>
   <key>CFBundleInfoDictionaryVersion</key>

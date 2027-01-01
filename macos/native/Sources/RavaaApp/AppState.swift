@@ -247,6 +247,17 @@ final class AppState: ObservableObject {
     @Published var showLicences = false
     @Published var focusMode = false
     @Published var libraryQuery = ""
+    @Published private(set) var chatGroups: [ChatGroup] = []
+    @Published private(set) var chatMembership: [String: String] = [:]
+    @Published var libraryGroupID: String?
+    @Published var showNewGroup = false
+    @Published var newGroupName = ""
+    @Published var collapsedGroups: Set<String> = [] {
+        didSet {
+            uiState.collapsedGroups = collapsedGroups
+            UIStateStore.save(uiState)
+        }
+    }
     @Published var libraryKinds = Set(ProjectKind.allCases)
     @Published var librarySort: LibrarySort = .recent
     @Published var libraryDeleteTarget: String? = nil
@@ -318,6 +329,7 @@ final class AppState: ObservableObject {
         L10n.shared.setLanguage(loaded.uiLanguage)
         uiState = UIStateStore.load()
         unreadProjects = uiState.unreadProjects ?? []
+        collapsedGroups = uiState.collapsedGroups ?? []
         sidebarCollapsed = uiState.sidebarCollapsed
         sidebarWidth = CGFloat(min(320, max(180, uiState.sidebarWidth ?? 212)))
         inputDevices = AudioInputDevices.list()
@@ -527,6 +539,9 @@ final class AppState: ObservableObject {
         // Merge that edit back into the list without forcing a manual save.
         do {
             var refreshed = try projectStore.all()
+            let grouping = try projectStore.chatGroups()
+            chatGroups = grouping.groups
+            chatMembership = grouping.membership
             if saveState != .saved, let pending = selectedProject {
                 if let index = refreshed.firstIndex(where: { $0.id == pending.id }) {
                     refreshed[index] = pending
@@ -539,10 +554,37 @@ final class AppState: ObservableObject {
         if let id = selectedProjectID, !projects.contains(where: { $0.id == id }) { selectedProjectID = nil }
     }
 
+    func createChatGroup() {
+        let name = newGroupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        do {
+            let group = try projectStore.createChatGroup(name: name)
+            chatGroups.append(group)
+            if screen == .library { libraryGroupID = nil; libraryQuery = "" }
+            newGroupName = ""
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    @discardableResult
+    func moveChat(_ id: String, to groupID: String?) -> Bool {
+        guard projects.contains(where: { $0.id == id }),
+              groupID == nil || chatGroups.contains(where: { $0.id == groupID }) else { return false }
+        do {
+            try projectStore.moveChat(id, to: groupID)
+            chatMembership[id] = groupID
+            if let groupID { collapsedGroups.remove(groupID) }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     func openProject(_ id: String) {
         guard flushSave(), projects.contains(where: { $0.id == id }) else { return }
         let previous = currentDestination
         unreadProjects.remove(id)
+        if let group = chatMembership[id] { collapsedGroups.remove(group) }
         selectedProjectID = id
         let last = UserDefaults.standard.string(forKey: "turn." + id)
         selectedSegmentID = selectedProject?.segments.first { $0.id == last }?.id

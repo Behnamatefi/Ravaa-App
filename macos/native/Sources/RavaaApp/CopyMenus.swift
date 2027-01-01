@@ -138,7 +138,7 @@ struct TranscriptCopyMenuButton: View {
             Menu {
                 TranscriptCopyMenuItems(scope: .full, includeSelectionItem: app.screen == .studio)
             } label: {
-                CarbonIcon(name: "chevron.down", size: 10, weight: .semibold).foregroundStyle(theme.text).frame(width: 26, height: 34)
+                CarbonIcon(name: "chevron.down", size: 10, weight: .semibold).foregroundStyle(theme.text).frame(width: 26, height: 34).padding(.trailing, 5)
             }
             .menuStyle(.borderlessButton).tint(theme.text).menuIndicator(.hidden).fixedSize()
             .help(app.t("copy.transcriptAs")).accessibilityLabel(app.t("copy.transcriptAs"))

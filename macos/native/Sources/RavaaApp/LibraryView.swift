@@ -9,28 +9,43 @@ struct LibraryView: View {
     private var _theme = SwiftUI.Environment(\.theme)
     private var theme: Theme { _theme.wrappedValue }
 
-    private var list: [Project] { app.filteredProjects }
+    private var list: [Project] {
+        let chats = app.filteredProjects
+        if app.libraryGroupID == nil && !app.libraryQuery.isEmpty { return chats }
+        return chats.filter { app.chatMembership[$0.id] == app.libraryGroupID }
+    }
 
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
             VStack(spacing: 0) {
-                if app.projects.isEmpty {
-                    ScreenTopBar(title: app.t("library.title")) { EmptyView() }
-                } else {
-                    HStack(spacing: 12) {
+                HStack(spacing: 12) {
+                        if app.libraryGroupID != nil {
+                            Button("Library", systemImage: "chevron.backward") { app.libraryGroupID = nil }
+                                .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle())
+                        }
                         topTitle
                         Spacer(minLength: 8)
+                        Button("New project") { app.showNewGroup = true }
+                            .buttonStyle(CarbonButtonStyle(variant: .secondary, compact: true))
                         CarbonSearchField(placeholder: app.t("common.search"), text: _app.projectedValue.libraryQuery, width: min(240, width * 0.3))
                         sortMenu
-                    }
-                    .padding(.horizontal, 20).frame(height: 52)
-                    Hairline()
                 }
+                .padding(.horizontal, 20).frame(height: 52)
+                Hairline()
                 Group {
-                    if app.projects.isEmpty {
+                    if app.projects.isEmpty && app.chatGroups.isEmpty {
                         emptyLibrary
-                    } else if list.isEmpty {
+                    } else if app.libraryGroupID == nil && !app.chatGroups.isEmpty && app.libraryQuery.isEmpty {
+                        gridView
+                    } else if let id = app.libraryGroupID, !app.projects.contains(where: { app.chatMembership[$0.id] == id }) {
+                        EmptyWorkspace(title: "No chats yet", detail: "Drag a chat here or use Move to project.") {
+                            Button("Back to Library") { app.libraryGroupID = nil }
+                                .buttonStyle(CarbonButtonStyle(variant: .secondary))
+                        }.chatDestination(id)
+                    } else if list.isEmpty && !app.chatGroups.contains(where: {
+                        app.libraryGroupID == nil && $0.name.localizedCaseInsensitiveContains(app.libraryQuery)
+                    }) {
                         EmptyWorkspace(title: app.t(app.libraryQuery.isEmpty ? "library.noFiltered" : "library.noResults", ["q": app.libraryQuery]),
                                        detail: app.t("library.noResultsBody")) {
                             Button(app.t("library.clearFilters")) { app.libraryQuery = ""; app.libraryKinds = Set(ProjectKind.allCases) }
@@ -62,11 +77,11 @@ struct LibraryView: View {
     // MARK: Top bar
 
     private var topTitle: some View {
-        Text(app.t("library.title"))
+        Text(app.chatGroups.first { $0.id == app.libraryGroupID }?.name ?? app.t("library.title"))
             .font(app.font(16, .semibold))
             .foregroundStyle(theme.text)
             .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
+            .truncationMode(.middle)
     }
 
     private var emptyLibrary: some View {
@@ -86,6 +101,18 @@ struct LibraryView: View {
     private var gridView: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 360), spacing: 12, alignment: .top)], spacing: 12) {
+                if app.libraryGroupID == nil {
+                    ForEach(app.chatGroups.filter { app.libraryQuery.isEmpty || $0.name.localizedCaseInsensitiveContains(app.libraryQuery) }) { group in
+                        Button { app.libraryGroupID = group.id; app.libraryQuery = "" } label: {
+                            Text(group.name).font(app.font(15, .semibold)).lineLimit(2)
+                                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                                .padding(.horizontal, 16).foregroundStyle(theme.text)
+                                .background(theme.panel, in: RoundedRectangle(cornerRadius: 11))
+                                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(theme.hairlineStrong))
+                        }
+                        .buttonStyle(.plain).carbonHover(radius: 11).chatDestination(group.id)
+                    }
+                }
                 ForEach(list) { p in ProjectGridCell(project: p) }
             }
             .padding(20)
@@ -155,6 +182,7 @@ private struct ProjectActions: View {
     var body: some View {
         Button(app.t("library.openEditor")) { app.openProject(project.id) }
         Button(app.t("common.duplicate")) { app.duplicateProject(project.id) }
+        MoveChatMenu(id: project.id)
         LibraryCopyMenu(project: project)
         Divider()
         Button(app.t("library.exportProject") + "…") { app.selectedProjectID = project.id; app.exportSheet = true }
@@ -239,5 +267,49 @@ private struct ProjectGridCell: View {
         .accessibilityAddTraits(isSel ? .isSelected : [])
         .accessibilityAction { app.openProject(project.id) }
         .contextMenu { ProjectActions(project: project) }
+        .draggable(project.id)
+    }
+}
+
+struct MoveChatMenu: View {
+    @EnvironmentObject private var app: AppState
+    let id: String
+
+    var body: some View {
+        if !app.chatGroups.isEmpty {
+            Menu("Move to project") {
+                ForEach(app.chatGroups) { group in
+                    Button(group.name) { app.moveChat(id, to: group.id) }
+                        .disabled(app.chatMembership[id] == group.id)
+                }
+                if app.chatMembership[id] != nil {
+                    Divider()
+                    Button("Remove from project") { app.moveChat(id, to: nil) }
+                }
+            }
+        }
+    }
+}
+
+private struct ChatDestination: ViewModifier {
+    @EnvironmentObject private var app: AppState
+    @State private var targeted = false
+    @Environment(\.theme) private var appTheme
+    let groupID: String?
+
+    func body(content: Content) -> some View {
+        content
+            .background(targeted ? appTheme.accentSoft : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(targeted ? appTheme.accent : .clear))
+            .dropDestination(for: String.self) { ids, _ in
+                guard let id = ids.first else { return false }
+                return app.moveChat(id, to: groupID)
+            } isTargeted: { targeted = $0 }
+    }
+}
+
+extension View {
+    func chatDestination(_ groupID: String?) -> some View {
+        modifier(ChatDestination(groupID: groupID))
     }
 }

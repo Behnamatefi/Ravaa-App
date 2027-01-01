@@ -54,9 +54,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor static var sharedState: AppState?
     private var pendingURLs: [URL] = []
     private var studioKeys: Any?
+    private var iconObserver: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        if #unavailable(macOS 26) {
+            iconObserver = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { _, _ in
+                DispatchQueue.main.async {
+                    let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    NSApp.applicationIconImage = BrandImage.appIcon(dark: dark)
+                }
+            }
+        }
         // The text view can consume shortcuts before SwiftUI receives the menu command.
         studioKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let handled = MainActor.assumeIsolated {

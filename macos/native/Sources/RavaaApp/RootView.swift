@@ -19,15 +19,15 @@ struct RootView: View {
 
     var body: some View {
         let theme = Theme(scheme: effectiveScheme)
-        NavigationSplitView(columnVisibility: Binding(
-            get: { app.sidebarCollapsed || app.focusMode ? .detailOnly : .all },
-            set: { value in
-                if value != .detailOnly { app.focusMode = false }
-                if !app.focusMode && app.sidebarCollapsed != (value == .detailOnly) { app.toggleSidebar() }
+        HStack(spacing: 0) {
+            if !app.sidebarCollapsed && !app.focusMode {
+                SidebarView()
+                    .ignoresSafeArea(.container, edges: .top)
+                    .frame(width: app.sidebarWidth)
+                    .background(theme.sidebar)
+                    .transition(.move(edge: .leading))
+                SidebarResizeHandle()
             }
-        )) {
-            SidebarView().ignoresSafeArea(.container, edges: .top).background(theme.sidebar).navigationSplitViewColumnWidth(min: 192, ideal: app.sidebarWidth, max: 320)
-        } detail: {
             VStack(spacing: 0) {
                 if app.sidebarCollapsed || app.focusMode {
                     SidebarNavigation().frame(width: 224).frame(maxWidth: .infinity, alignment: .leading)
@@ -36,7 +36,6 @@ struct RootView: View {
             }
             .ignoresSafeArea(.container, edges: .top)
         }
-        .toolbar(removing: .sidebarToggle)
         .toolbar(.hidden, for: .windowToolbar)
         .font(app.font(13))
         .environment(\.locale, Locale(identifier: "en"))
@@ -99,6 +98,12 @@ struct RootView: View {
         }
         .sheet(isPresented: _app.projectedValue.exportSheet) {
             ExportSheet().environmentObject(app).environment(\.theme, theme).environment(\.layoutDirection, app.isRTL ? .rightToLeft : .leftToRight)
+        }
+        .alert("New project", isPresented: _app.projectedValue.showNewGroup) {
+            TextField("Project name", text: _app.projectedValue.newGroupName)
+            Button("Cancel", role: .cancel) { app.newGroupName = "" }
+            Button("Create") { app.createChatGroup() }
+                .disabled(app.newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .alert(app.tOr("common.errorTitle", "Something went wrong", "مشکلی پیش آمد"), isPresented: Binding(get: { app.errorMessage != nil }, set: { if !$0 { app.errorMessage = nil } })) {
             Button(app.t("common.done")) { app.errorMessage = nil }
@@ -219,14 +224,41 @@ struct SidebarView: View {
                             }
                         }
                     }
-                    ForEach(app.sidebarProjects) { project in
-                        historyRow(project.name, id: project.id, selected: app.screen == .studio && app.selectedProjectID == project.id) {
-                            app.openProject(project.id)
-                        } indicator: {
-                            if app.unreadProjects.contains(project.id) {
-                                Circle().fill(theme.accent).frame(width: 10, height: 10).accessibilityLabel("Unread")
+                    HStack {
+                        Text("Projects").font(app.font(12, .semibold)).foregroundStyle(theme.text2)
+                        Spacer()
+                        Button("New project", systemImage: "plus") { app.showNewGroup = true }
+                            .labelStyle(.iconOnly).buttonStyle(CarbonIconButtonStyle(size: 24)).help("New project")
+                    }.padding(.horizontal, 18)
+                    let chats = Dictionary(grouping: app.sidebarProjects) { app.chatMembership[$0.id] }
+                    ForEach(app.chatGroups) { group in
+                        let collapsed = app.collapsedGroups.contains(group.id)
+                        Button {
+                            if collapsed { app.collapsedGroups.remove(group.id) }
+                            else { app.collapsedGroups.insert(group.id) }
+                        } label: {
+                            HStack {
+                                Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.system(size: 10))
+                                Text(group.name).font(app.font(13.5, .medium)).lineLimit(1)
+                                Spacer()
+                            }.padding(.horizontal, 14).frame(height: 34).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).carbonHover()
+                        .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
+                        .chatDestination(group.id).padding(.horizontal, 10)
+                        if !collapsed {
+                            ForEach(chats[group.id] ?? []) { project in
+                                chatRow(project).padding(.leading, 14)
                             }
                         }
+                    }
+                    if !app.chatGroups.isEmpty {
+                        Text("Chats").font(app.font(12, .semibold)).foregroundStyle(theme.text2)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.top, 12)
+                            .chatDestination(nil)
+                    }
+                    ForEach(chats[nil] ?? []) { project in
+                        chatRow(project)
                     }
                 }
             }
@@ -237,6 +269,17 @@ struct SidebarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(app.reduceMotion ? nil : .easeInOut(duration: 0.18), value: app.sidebarCollapsed)
         .accessibilityElement(children: .contain)
+    }
+
+    private func chatRow(_ project: Project) -> some View {
+        historyRow(project.name, id: project.id, selected: app.screen == .studio && app.selectedProjectID == project.id) {
+            app.openProject(project.id)
+        } indicator: {
+            if app.unreadProjects.contains(project.id) {
+                Circle().fill(theme.accent).frame(width: 10, height: 10).accessibilityLabel("Unread")
+            }
+        }
+        .draggable(project.id)
     }
 
     private func historyRow<Indicator: View>(_ name: String, id: String, selected: Bool, action: @escaping () -> Void,
@@ -277,7 +320,10 @@ struct SidebarView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { action() }
         .accessibilityAction(named: Text("Rename"), rename)
-        .contextMenu { if editingID != id { Button("Rename", action: rename) } }
+        .contextMenu {
+            if editingID != id { Button("Rename", action: rename) }
+            if app.projects.contains(where: { $0.id == id }) { MoveChatMenu(id: id) }
+        }
         .carbonHover().padding(.horizontal, 10).help(name)
     }
 
@@ -469,16 +515,18 @@ struct ScreenTopBar<Trailing: View>: View {
 // MARK: - Branding
 
 enum BrandImage {
-    static let appIcon: NSImage? = {
-        guard let url = Bundle.main.url(forResource: "Ravaa", withExtension: "icns") else { return nil }
+    static func appIcon(dark: Bool) -> NSImage? {
+        let name = dark ? "Ravaa-Dark" : "Ravaa-Light"
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png") else { return nil }
         return NSImage(contentsOf: url)
-    }()
+    }
 }
 
 struct AppLogo: View {
     var size: CGFloat = 28
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        if let img = BrandImage.appIcon {
+        if let img = BrandImage.appIcon(dark: scheme == .dark) {
             Image(nsImage: img)
                 .resizable()
                 .interpolation(.high)

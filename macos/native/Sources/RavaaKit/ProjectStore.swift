@@ -17,6 +17,11 @@ public enum ProjectStoreError: Error, LocalizedError {
     }
 }
 
+public struct ChatGroup: Identifiable, Sendable {
+    public let id: String
+    public let name: String
+}
+
 public final class ProjectStore: @unchecked Sendable {
     public static let shared = ProjectStore()
     private let queue = DispatchQueue(label: "ravaa.projects")
@@ -46,6 +51,13 @@ public final class ProjectStore: @unchecked Sendable {
             duration REAL NOT NULL, language_json TEXT NOT NULL, model_id TEXT NOT NULL, quality TEXT NOT NULL,
             refined INTEGER NOT NULL DEFAULT 0, offset REAL NOT NULL DEFAULT 0, cues_json TEXT,
             cue_settings_json TEXT NOT NULL, status TEXT NOT NULL, snippet TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS chat_groups (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0)
+        );
+        CREATE TABLE IF NOT EXISTS chat_membership (
+            chat_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+            group_id TEXT NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE
         );
         CREATE TABLE IF NOT EXISTS audio_selection (
             project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
@@ -116,6 +128,61 @@ public final class ProjectStore: @unchecked Sendable {
     private func colOptText(_ stmt: OpaquePointer, _ idx: Int32) -> String? { sqlite3_column_type(stmt, idx) == SQLITE_NULL ? nil : colText(stmt, idx) }
 
     /// A recovered take must never overwrite an existing project or its edits.
+    public func chatGroups() throws -> (groups: [ChatGroup], membership: [String: String]) {
+        try queue.sync {
+            let h = try openLocked()
+            let sql = """
+                SELECT g.id, g.name, m.chat_id FROM chat_groups g
+                LEFT JOIN chat_membership m ON m.group_id = g.id ORDER BY g.rowid
+                """
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(h, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+                throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
+            }
+            defer { sqlite3_finalize(statement) }
+            var groups: [ChatGroup] = []
+            var membership: [String: String] = [:]
+            while true {
+                let result = sqlite3_step(statement)
+                if result == SQLITE_DONE { return (groups, membership) }
+                guard result == SQLITE_ROW else { throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h))) }
+                let id = colText(statement, 0)
+                if groups.last?.id != id { groups.append(ChatGroup(id: id, name: colText(statement, 1))) }
+                if let chat = colOptText(statement, 2) { membership[chat] = id }
+            }
+        }
+    }
+
+    public func createChatGroup(name: String) throws -> ChatGroup {
+        let group = ChatGroup(id: UUID().uuidString, name: name)
+        try writeGroup("INSERT INTO chat_groups(id, name) VALUES(?, ?)", id: group.id, value: name)
+        return group
+    }
+
+    public func moveChat(_ id: String, to groupID: String?) throws {
+        if let groupID {
+            try writeGroup("INSERT OR REPLACE INTO chat_membership(chat_id, group_id) VALUES(?, ?)", id: id, value: groupID)
+        } else {
+            try writeGroup("DELETE FROM chat_membership WHERE chat_id = ?", id: id, value: nil)
+        }
+    }
+
+    private func writeGroup(_ sql: String, id: String, value: String?) throws {
+        try queue.sync {
+            let h = try openLocked()
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(h, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+                throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
+            }
+            defer { sqlite3_finalize(statement) }
+            bindText(statement, 1, id)
+            if let value { bindText(statement, 2, value) }
+            guard sqlite3_step(statement) == SQLITE_DONE else {
+                throw ProjectStoreError.sql(String(cString: sqlite3_errmsg(h)))
+            }
+        }
+    }
+
     public func save(_ project: Project, insertOnly: Bool = false) throws {
         try write(project, insertOnly: insertOnly, checkpoint: false)
     }

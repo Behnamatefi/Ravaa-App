@@ -57,7 +57,7 @@ struct StudioView: View {
                         .id(project.id)
                         if wide && !app.focusMode && app.inspectorVisible {
                             InspectorView(project: project)
-                                .frame(width: 300)
+                                .frame(width: 360)
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
@@ -192,7 +192,7 @@ struct StudioView: View {
         .help(title).accessibilityLabel(title)
         .popover(isPresented: Binding(get: { narrow && inspectorPopover }, set: { inspectorPopover = $0 }), arrowEdge: .bottom) {
             InspectorView(project: app.selectedProject ?? project)
-                .frame(width: 300, height: 530)
+                .frame(width: 360, height: 530)
                 .environmentObject(app)
                 .environment(\.theme, theme)
                 .environment(\.layoutDirection, app.isRTL ? .rightToLeft : .leftToRight)
@@ -548,7 +548,7 @@ private struct SegmentRow: View {
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(isHovered && !isSelected ? theme.hover.opacity(0.55) : Color.clear)
+                .fill(isSelected ? theme.accent.opacity(0.055) : (isHovered ? theme.hover.opacity(0.55) : Color.clear))
         )
         .overlay(alignment: .leading) {
             if isSelected { RoundedRectangle(cornerRadius: 2).fill(theme.accent).frame(width: 2.5).padding(.vertical, 8) }

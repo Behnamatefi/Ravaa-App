@@ -104,6 +104,23 @@ extension SnapshotRunner {
                 await sleep(350)
                 app.go(.library)
                 try await qa.snap("library-light", after: 450)
+                app.newGroupName = "Interviews"
+                app.createChatGroup()
+                guard let group = app.chatGroups.last else { throw EngineError("Missing project") }
+                try check(app.moveChat(projectID, to: group.id), "Move to project")
+                app.refreshProjects()
+                try check(app.chatMembership[projectID] == group.id, "Project membership survives reload")
+                try await qa.snap("groups", after: 350)
+                app.libraryGroupID = group.id
+                try await qa.snap("inside", after: 350)
+                app.collapsedGroups.insert(group.id)
+                try await qa.snap("group-collapsed", after: 350)
+                app.toggleSidebar()
+                try await qa.snap("sidebar-hidden", after: 350)
+                app.toggleSidebar()
+                try check(app.moveChat(projectID, to: nil), "Remove from project")
+                app.refreshProjects()
+                try check(app.chatMembership[projectID] == nil && app.selectedProjectID == projectID, "Chat retained")
             case "setup-speakers":
                 try check(app.workspaceReady && app.projects.isEmpty, "Isolated workspace")
                 let qa = PhaseFourChecks(app, out, fixtures: file.deletingLastPathComponent(), media: file)
